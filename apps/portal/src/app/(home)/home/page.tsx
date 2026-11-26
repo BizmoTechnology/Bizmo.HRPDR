@@ -101,7 +101,7 @@ export default function HomePage() {
         <header className="mb-6 flex items-center gap-2.5">
           <AppMark size="sm" />
           <span className="min-w-0 flex-1 truncate font-display text-[15px] font-extrabold tracking-[-0.01em] text-foreground">
-            PotansiyelHaritası
+            Bizmo.Atlas
           </span>
           <button
             type="button"

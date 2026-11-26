@@ -6,11 +6,11 @@ import { bizmoIdStatus, type BizmoIdConfig } from "./config.js";
 import { deactivateBySub, linkBySub, reactivateBySub, updateProfileBySub } from "./accounts.js";
 
 /**
- * SCIM 2.0 (RFC 7643/7644) Users ucu: Bizmo.ID, `bizmo-hrpdr` uygulamasına erişimi olan
+ * SCIM 2.0 (RFC 7643/7644) Users ucu: Bizmo.ID, `bizmo-atlas` uygulamasına erişimi olan
  * kişileri buraya gönderir (Panel → Uygulamalar → Veri ve SCIM). Eşleme anahtarı
  * `externalId` = OIDC `sub`.
  *
- * HRPDR hesap açmaz (rol ve hesap HRPDR'de yönetilir): gelen kişi BizmoIdIdentity
+ * Atlas hesap açmaz (rol ve hesap Atlas'ta yönetilir): gelen kişi BizmoIdIdentity
  * tablosunda tutulur, kurumdaki aynı e-postalı yöneticiye ve aynı sicil/e-postalı personele
  * bağlanır; `active: false` ve silme bağlı yönetici hesabını pasifler, oturumları kapatır.
  * Groups desteklenmez (Bizmo.ID'de `bizmo.groups` kapsamı açılmamalı).

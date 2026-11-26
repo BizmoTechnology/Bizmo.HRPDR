@@ -20,7 +20,7 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "PotansiyelHaritası — Yönetim Paneli",
+  title: "Bizmo.Atlas — Yönetim Paneli",
   description: "AI Destekli Personel Değerlendirme Platformu",
 };
 

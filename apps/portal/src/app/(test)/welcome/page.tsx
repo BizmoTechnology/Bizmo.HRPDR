@@ -111,7 +111,7 @@ export default function WelcomePage() {
         <div className="mb-5 flex items-center justify-center gap-2.5">
           <AppMark size="sm" />
           <span className="font-display text-[15px] font-extrabold tracking-[-0.01em] text-foreground">
-            PotansiyelHaritası
+            Bizmo.Atlas
           </span>
         </div>
 

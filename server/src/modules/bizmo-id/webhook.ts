@@ -114,7 +114,7 @@ export async function handleIdentityEvent(cfg: BizmoIdConfig, event: IdentityEve
       null;
     return { action: "profile_updated", result: await updateProfileBySub(sub, { name, email }) };
   }
-  // roles.changed (rol HRPDR'de yönetilir), person.moved, group.*, orgunit.*, policy.* ve
+  // roles.changed (rol Atlas'ta yönetilir), person.moved, group.*, orgunit.*, policy.* ve
   // bilinmeyen yeni tipler: 200 + yok sayıldı (Bizmo.ID yeniden denemez)
   return { action: "ignored" };
 }

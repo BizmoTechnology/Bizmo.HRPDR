@@ -290,7 +290,7 @@ export default function AssessmentPage() {
           <div className="flex min-w-0 items-center gap-2.5">
             <AppMark size="sm" />
             <span className="truncate font-display text-[15px] font-extrabold tracking-[-0.01em] text-foreground">
-              PotansiyelHaritası
+              Bizmo.Atlas
             </span>
           </div>
           <span className="flex-none text-[13px] tabular-nums text-fg2">

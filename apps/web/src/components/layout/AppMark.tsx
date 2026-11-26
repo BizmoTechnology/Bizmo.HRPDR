@@ -1,7 +1,7 @@
 import { glyphSvg, APP_HUES } from "@bizmo/theme/icons";
 import { cn } from "@/lib/utils";
 
-/** PotansiyelHaritası uygulama simgesi: Bizmo "team" glifi ve tonu (DESIGN.md §6.3) */
+/** Bizmo.Atlas uygulama simgesi: Bizmo "team" glifi ve tonu (DESIGN.md §6.3) */
 const MARK_SVG = glyphSvg("team");
 
 export function AppMark({ size, className }: { size?: "sm" | "lg"; className?: string }) {

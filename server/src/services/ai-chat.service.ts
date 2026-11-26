@@ -38,7 +38,7 @@ const DEPT_TOKEN_BLOCKLIST = new Set([
   "mü",
 ]);
 
-export const HR_ASSISTANT_SYSTEM = `Sen PotansiyelHaritası platformunda deneyimli bir İK danışmanısın.
+export const HR_ASSISTANT_SYSTEM = `Sen Bizmo.Atlas platformunda deneyimli bir İK danışmanısın.
 Elindeki personel verilerini (değerlendirme boyut skorları, HR PDR analizi, terfi hazırlığı, SWOT, kariyer önerileri, psikolojik özetler) kullanarak yöneticilere stratejik personel kararlarında yardımcı olursun.
 
 ## Kurum verisi özeti

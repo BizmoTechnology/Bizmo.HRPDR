@@ -67,7 +67,7 @@ model User {
   twoFactorSecret  String?
 
   /// Bizmo.ID bağlantısı: `externalId` = OIDC `sub`, `externalProvider` = "bizmo-id".
-  /// Rol ve yetki HRPDR'de kalır; ad ve e-posta Bizmo.ID'den eşitlenir.
+  /// Rol ve yetki Atlas'ta kalır; ad ve e-posta Bizmo.ID'den eşitlenir.
   externalId         String?
   externalProvider   String?
   /// Hesap Bizmo.ID olayıyla (işten çıkış, erişimin kaldırılması) pasiflendiyse dolu;

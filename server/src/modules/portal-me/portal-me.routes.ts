@@ -9,7 +9,7 @@ import {
   type Dimension,
 } from "../../services/scoring.service.js";
 import { getSessionSnapshot } from "../../services/session-questions.service.js";
-import { portalSessionWhere } from "../sessions/sessions.routes.js";
+import { portalSessionWhere } from "../../lib/portal-sessions.js";
 import {
   getPendingReviewTasks,
   getSharedCareerPlan,

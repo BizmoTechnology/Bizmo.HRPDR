@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AppMark } from "@/components/AppMark";
+import { BizmoIdPortalLogin } from "@/components/BizmoIdPortalLogin";
 import { OtpInput, type OtpInputHandle } from "@/components/OtpInput";
 import { api, errorCode, errorMessage, saveSession, type PortalPersonnel } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -101,7 +102,7 @@ export default function PortalLoginPage() {
   const finishLogin = (data: { accessToken: string; refreshToken: string; personnel: PortalPersonnel }) => {
     saveSession(data);
     toast.success(`Hoş geldiniz, ${data.personnel.firstName}!`);
-    router.replace("/welcome");
+    router.replace("/home");
   };
 
   const switchMethod = (next: Method) => {
@@ -223,7 +224,7 @@ export default function PortalLoginPage() {
         <div className="bz-auth__brand">
           <AppMark size="sm" />
           <span className="min-w-0">
-            PotansiyelHaritası
+            Bizmo.Atlas
             <span className="mt-1 block font-sans text-xs font-medium text-fg3">
               Personel değerlendirme portalı
             </span>
@@ -239,6 +240,8 @@ export default function PortalLoginPage() {
             numaralı telefonunuza gönderilen 6 haneli kodu girin.
           </p>
         ) : null}
+
+        <BizmoIdPortalLogin />
 
         {/* Durumlar kart içinde kalıcı uyarı (DESIGN.md §39: .bz-alert) */}
         {alert && (
@@ -388,7 +391,7 @@ export default function PortalLoginPage() {
         )}
 
         {method === "password" && (
-          <form onSubmit={pwForm.handleSubmit(onPasswordSubmit)} noValidate className="grid grid-cols-1 gap-4">
+          <form method="post" onSubmit={pwForm.handleSubmit(onPasswordSubmit)} noValidate className="grid grid-cols-1 gap-4">
             <div className="bz-form-row">
               <label htmlFor="portal-employee-id" className="bz-label">
                 Sicil numarası

@@ -1,5 +1,5 @@
 /**
- * PotansiyelHaritası · Tailwind CSS v3 preset — Bizmo Universal Theme (@bizmo/theme)
+ * Bizmo.Atlas · Tailwind CSS v3 preset — Bizmo Universal Theme (@bizmo/theme)
  *
  * Tüm renkler, köşeler, gölgeler ve yazı aileleri @bizmo/theme/tokens.css içindeki --bz-* değişkenlerinden okunur;
  * açık / koyu / yüksek karşıtlık modları tokens.css'te çözülür. Bileşenlerde ham hex yazılmaz (DESIGN.md §2.4).

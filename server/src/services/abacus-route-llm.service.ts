@@ -29,7 +29,7 @@ export async function fetchAbacusRouteLLMModels(
     const res = await axios.get(url, {
       headers: {
         apiKey,
-        "User-Agent": "Bizmo-HRPDR/1.0 (ai-config)",
+        "User-Agent": "Bizmo-Atlas/1.0 (ai-config)",
       },
       timeout: 45_000,
       validateStatus: () => true,

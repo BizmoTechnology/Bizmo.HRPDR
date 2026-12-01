@@ -9,9 +9,9 @@ import { AppMark } from "./AppMark";
 import { navIsActive, useVisibleNavSections } from "./nav";
 
 function initialsOf(name?: string | null) {
-  if (!name) return "PH";
+  if (!name) return "BA";
   const parts = name.trim().split(/\s+/);
-  return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toLocaleUpperCase("tr-TR") || "PH";
+  return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toLocaleUpperCase("tr-TR") || "BA";
 }
 
 /**
@@ -44,7 +44,7 @@ export function Sidebar({
     >
       <div className="bz-sidebar__header">
         <AppMark />
-        <span className="bz-sidebar__brand">PotansiyelHaritası</span>
+        <span className="bz-sidebar__brand">Bizmo.Atlas</span>
         {/* Masaüstü: daralt · mobil çekmece: kapat */}
         <button
           type="button"

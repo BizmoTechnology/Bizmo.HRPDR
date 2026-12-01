@@ -682,7 +682,7 @@ export interface PersonnelRow {
   lastName: string;
   email: string;
   position: string;
-  status: "ACTIVE" | "INACTIVE" | "ON_LEAVE";
+  status: "ACTIVE" | "INACTIVE" | "ON_LEAVE" | "TERMINATED";
   experienceYear: number;
   department: { id: string; name: string } | null;
 }
@@ -760,6 +760,8 @@ export interface AssessmentDetail extends AssessmentRow {
   description: string | null;
   questionSetId: string;
   createdBy?: { name: string };
+  /** null = kurum varsayılanı (bkz. hooks/use-sharing.ts) */
+  shareWithEmployee?: boolean | null;
 }
 
 export interface SessionRow {
@@ -783,6 +785,8 @@ export interface QuestionSetRow {
   isDefault: boolean;
   version: number;
   itemCount?: number;
+  /** "360" etiketli (başkası hakkında yazılmış) soru sayısı */
+  form360Count?: number;
   weightLogical?: number;
   weightLeadership?: number;
   weightSocial?: number;
@@ -814,6 +818,9 @@ export interface QuestionRow {
   phase: string;
   choicesJson: unknown | null;
   weight: number;
+  tags?: string[];
+  /** Ters madde (SCALE) / puan anahtarı (MULTIPLE_CHOICE) */
+  scoring?: { reverse?: boolean; key?: Record<string, number> } | null;
 }
 
 /* ─── Session Detail Types ─── */
@@ -850,7 +857,17 @@ export interface AnswerRow {
   choiceKey: string | null;
   durationSec: number | null;
   aiScore: number | null;
-  question?: { text: string; dimension: string };
+  /** Deterministik puan (0–10): skala ve puan anahtarlı seçimler; diğerleri null */
+  score?: number | null;
+  choiceLabel?: string | null;
+  question?: {
+    text: string;
+    dimension: string;
+    type?: string;
+    minScale?: number | null;
+    maxScale?: number | null;
+    scoring?: { reverse?: boolean; key?: Record<string, number> } | null;
+  };
 }
 
 export interface SessionEvent {

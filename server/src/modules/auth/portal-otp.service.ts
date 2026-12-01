@@ -43,7 +43,7 @@ function codeMatches(otpId: string, code: string, storedHash: string): boolean {
 
 /** Türkçe karakter yok: ı/ş gibi harfler mesajı Unicode'a çevirip tek SMS'i 160'tan 70 karaktere düşürür */
 function otpMessage(code: string): string {
-  return `PotansiyelHaritasi giris kodunuz: ${code}. Kod 5 dakika gecerlidir, kimseyle paylasmayin.`;
+  return `Bizmo.Atlas giris kodunuz: ${code}. Kod 5 dakika gecerlidir, kimseyle paylasmayin.`;
 }
 
 const secondsUntil = (date: Date, now: Date) => Math.max(1, Math.ceil((date.getTime() - now.getTime()) / 1000));

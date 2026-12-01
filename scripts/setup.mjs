@@ -134,7 +134,7 @@ if (replaced > 0) {
 const env = parseEnv(envText);
 if (!env.DATABASE_URL) {
   fail("server/.env içinde DATABASE_URL tanımlı değil.", [
-    "Örnek: DATABASE_URL=postgresql://postgres:Bizmo.2025%2A@localhost:4455/Bizmo.HRPDR",
+    "Örnek: DATABASE_URL=postgresql://postgres:Bizmo.2025%2A@localhost:4455/Bizmo.Atlas",
   ]);
 }
 

@@ -69,7 +69,7 @@ export default function ReviewsPage() {
           <div className="flex items-center gap-2">
             <AppMark size="sm" />
             <span className="font-display text-[15px] font-extrabold tracking-[-0.01em] text-foreground">
-              PotansiyelHaritası
+              Bizmo.Atlas
             </span>
           </div>
         </div>

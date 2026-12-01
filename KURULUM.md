@@ -1,4 +1,4 @@
-# PotansiyelHaritası — Kurulum Kılavuzu
+# Bizmo.Atlas — Kurulum Kılavuzu
 
 ## Gereksinimler
 - Node.js 20 LTS
@@ -56,7 +56,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 Yerel Docker ile gelen varsayılan bağlantı:
 
-`postgresql://postgres:Bizmo.2025%2A@localhost:4455/Bizmo.HRPDR`
+`postgresql://postgres:Bizmo.2025%2A@localhost:4455/Bizmo.Atlas`
 
 *(Şifredeki `*` karakteri URL içinde `%2A` olarak yazılır.)*
 
@@ -68,7 +68,7 @@ npm run docker:dev
 
 ```powershell
 $env:PGPASSWORD = 'Bizmo.2025*'
-psql -h localhost -p 4455 -U postgres -d postgres -c 'CREATE DATABASE "Bizmo.HRPDR";'
+psql -h localhost -p 4455 -U postgres -d postgres -c 'CREATE DATABASE "Bizmo.Atlas";'
 ```
 
 ## 4. Prisma şemasını veritabanına uygula
@@ -147,7 +147,7 @@ npm run dev
 ## Klasör Yapısı
 
 ```
-potansiyel-haritasi/
+bizmo-atlas/
 ├── apps/
 │   ├── web/        → Admin Paneli (port 3000)
 │   └── portal/     → Personel Test Portalı (port 3002)

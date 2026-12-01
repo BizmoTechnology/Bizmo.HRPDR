@@ -1,4 +1,4 @@
-# PotansiyelHaritası — Tasarım (Bizmo Universal Theme)
+# Bizmo.Atlas — Tasarım (Bizmo Universal Theme)
 
 Uygulamanın görsel dili **Bizmo Universal Theme**'dir (`@bizmo/theme`). Kurallar, token'lar ve bileşenlerin tek doğruluk kaynağı
 temanın kendi dokümanıdır: **[packages/theme/DESIGN.md](./packages/theme/DESIGN.md)**. Bu dosya yalnız temanın bu projede

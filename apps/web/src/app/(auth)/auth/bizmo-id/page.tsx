@@ -9,7 +9,7 @@ import { useAuthStore } from "@/store/auth.store";
 
 /**
  * Bizmo.ID dönüşü: sunucu doğrulamayı yapıp buraya tek kullanımlık devir kodunu adres
- * parçasında (#code=…) gönderir. Kod aynı tarayıcıdan HRPDR oturumuyla değiştirilir.
+ * parçasında (#code=…) gönderir. Kod aynı tarayıcıdan Atlas oturumuyla değiştirilir.
  */
 export default function BizmoIdCallbackPage() {
   const router = useRouter();

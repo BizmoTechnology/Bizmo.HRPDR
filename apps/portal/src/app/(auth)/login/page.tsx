@@ -65,7 +65,7 @@ export default function PortalLoginPage() {
         <div className="mb-6 flex flex-col items-center text-center">
           <AppMark size="lg" />
           <p className="mt-3 font-display text-xl font-extrabold tracking-[-0.02em] text-foreground">
-            PotansiyelHaritası
+            Bizmo.Atlas
           </p>
           <p className="mt-0.5 text-[13px] text-fg3">Personel değerlendirme portalı</p>
         </div>

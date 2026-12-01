@@ -115,7 +115,7 @@ export function Topbar({
 
   const initials = user
     ? `${user.name.split(" ")[0]?.[0] ?? ""}${user.name.split(" ")[1]?.[0] ?? ""}`.toLocaleUpperCase("tr-TR")
-    : "PH";
+    : "BA";
   const dark = resolved === "dark";
 
   return (

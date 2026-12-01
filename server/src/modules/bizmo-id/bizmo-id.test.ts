@@ -136,7 +136,7 @@ describe("OIDC token doğrulaması", () => {
   let cfg: BizmoIdConfig;
   let privateKey: CryptoKey;
   let otherKey: CryptoKey;
-  const clientId = "bizmo-hrpdr";
+  const clientId = "bizmo-atlas";
 
   before(async () => {
     const pair = await generateKeyPair("RS256", { extractable: true });

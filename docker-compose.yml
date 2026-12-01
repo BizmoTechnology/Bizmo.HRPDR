@@ -6,8 +6,8 @@ services:
     container_name: ph_postgres_dev
     restart: unless-stopped
     environment:
-      # Varsayılan: Bizmo.HRPDR (nokta içeren ad Docker giriş noktasında tırnaklı oluşturulur)
-      POSTGRES_DB: ${POSTGRES_DB:-Bizmo.HRPDR}
+      # Varsayılan: Bizmo.Atlas (nokta içeren ad Docker giriş noktasında tırnaklı oluşturulur)
+      POSTGRES_DB: ${POSTGRES_DB:-Bizmo.Atlas}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-Bizmo.2025*}
     # Yalnızca bu makineden erişilir: varsayılan şifre .env.example'da açık olduğundan

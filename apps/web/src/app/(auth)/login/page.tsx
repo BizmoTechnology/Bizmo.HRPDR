@@ -115,7 +115,7 @@ export default function LoginPage() {
             <AppMark size="lg" />
             <div>
               <p className="font-display text-xl font-extrabold leading-tight tracking-[-0.02em] text-foreground">
-                PotansiyelHaritası
+                Bizmo.Atlas
               </p>
               <p className="mt-0.5 text-[13px] text-fg3">v1.1 · Yönetim paneli</p>
             </div>
@@ -162,7 +162,7 @@ export default function LoginPage() {
           <div className="mb-6 flex flex-col items-center text-center lg:hidden">
             <AppMark size="lg" />
             <p className="mt-3 font-display text-xl font-extrabold tracking-[-0.02em] text-foreground">
-              PotansiyelHaritası
+              Bizmo.Atlas
             </p>
             <p className="mt-0.5 text-[13px] text-fg3">Yönetim paneli</p>
           </div>
@@ -334,7 +334,7 @@ export default function LoginPage() {
       </div>
 
       <p className="mt-10 text-center text-xs text-fg3 lg:text-left">
-        © 2026 PotansiyelHaritası · Tüm hakları saklıdır
+        © 2026 Bizmo.Atlas · Tüm hakları saklıdır
       </p>
     </div>
   );

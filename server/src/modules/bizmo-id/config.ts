@@ -20,7 +20,7 @@ export interface BizmoIdConfig {
   issuer: string;
   clientId: string;
   clientSecret: string;
-  /** Bizmo.ID kullanıcılarının bağlanacağı HRPDR kurumu (Organization.slug) */
+  /** Bizmo.ID kullanıcılarının bağlanacağı Atlas kurumu (Organization.slug) */
   orgSlug: string;
   /** API'nin tarayıcıdan görünen kökü; redirect_uri bununla kurulur */
   apiPublicUrl: string;
@@ -144,8 +144,8 @@ export function safeReturnTo(value: unknown, app: SsoApp): string {
   // eslint-disable-next-line no-control-regex
   if (/[\\\u0000-\u001f\u007f]/.test(value)) return fallback;
   try {
-    const u = new URL(value, "http://hrpdr.invalid");
-    if (u.origin !== "http://hrpdr.invalid") return fallback;
+    const u = new URL(value, "http://atlas.invalid");
+    if (u.origin !== "http://atlas.invalid") return fallback;
     if (u.pathname.startsWith("/login") || u.pathname.startsWith("/auth/")) return fallback;
     return `${u.pathname}${u.search}${u.hash}`;
   } catch {

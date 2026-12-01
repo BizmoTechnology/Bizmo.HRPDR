@@ -3,13 +3,13 @@ import { prisma } from "../../lib/prisma.js";
 import { BIZMO_ID_PROVIDER, type BizmoIdConfig } from "./config.js";
 
 /**
- * Bizmo.ID kimliği ↔ HRPDR hesabı eşlemesi ve yaşam döngüsü (giriş, webhook, SCIM ortak).
+ * Bizmo.ID kimliği ↔ Atlas hesabı eşlemesi ve yaşam döngüsü (giriş, webhook, SCIM ortak).
  *
  * Kurallar (INTEGRATION_GUIDE §3.3):
  *  1. `externalId = sub` olan hesap varsa odur (pasifse reddedilir).
  *  2. Yoksa BIZMO_ID_ORG_SLUG kurumunda aynı e-posta; yalnız `email_verified === true` iken
  *     bağlanır. Aday başka bir sub'a bağlıysa reddedilir.
- *  3. Hesap yoksa reddedilir (otomatik hesap açılmaz; rol HRPDR'de yönetilir).
+ *  3. Hesap yoksa reddedilir (otomatik hesap açılmaz; rol Atlas'ta yönetilir).
  */
 
 export type SsoErrorCode =
@@ -290,7 +290,7 @@ export async function deactivateBySub(
 
 /**
  * Bizmo.ID'nin kapattığı bağlı hesabı yeniden açar. Yalnız Bizmo.ID olayıyla pasiflenmiş
- * hesaplar açılır; HRPDR'de elle pasiflenen hesaba dokunulmaz. E-postayla eşleme yapılmaz.
+ * hesaplar açılır; Atlas'ta elle pasiflenen hesaba dokunulmaz. E-postayla eşleme yapılmaz.
  */
 export async function reactivateBySub(sub: string): Promise<LifecycleResult> {
   const users = await prisma.user.updateMany({

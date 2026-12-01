@@ -39,7 +39,7 @@ import { handleIdentityEvent, verifyWebhook } from "./webhook.js";
  *  GET  /api/auth/mode                          giriş ekranı: mod ve Bizmo.ID durumu
  *  GET  /api/auth/bizmo-id/login                Bizmo.ID'ye yönlendirir (state, nonce, PKCE)
  *  GET  /api/auth/bizmo-id/callback             kod → token → doğrulama → eşleme → uygulamaya devir
- *  POST /api/auth/bizmo-id/exchange             devir kodu → HRPDR oturumu (aynı tarayıcı)
+ *  POST /api/auth/bizmo-id/exchange             devir kodu → Atlas oturumu (aynı tarayıcı)
  *  POST /api/auth/bizmo-id/logout               Bizmo.ID çıkış adresi (end_session)
  *  POST /api/auth/bizmo-id/webhook              HMAC imzalı Bizmo.ID olayları
  *  POST /api/auth/bizmo-id/backchannel-logout   Keycloak logout_token
@@ -222,7 +222,7 @@ const bizmoIdRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  // ── Devir kodu → HRPDR oturumu ───────────────────────
+  // ── Devir kodu → Atlas oturumu ───────────────────────
   fastify.post(
     "/bizmo-id/exchange",
     { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },

@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { maskTrMobile, normalizeTrMobile } from "@ph/shared";
+import { normalizeTrMobile } from "@ph/shared";
 import { prisma } from "../../lib/prisma.js";
 import { portalSessionWhere } from "../../lib/portal-sessions.js";
 import { sendSms } from "../../lib/iletimerkezi.js";
@@ -13,6 +13,10 @@ import { issuePortalSession } from "./auth.service.js";
  *
  * Yalnız aktif bir değerlendirmeye atanmış (portalda erişebileceği oturumu olan),
  * aktif ve geçerli TR cep numarası kayıtlı personel kod alabilir.
+ *
+ * Kayıt sızdırmama: kod isteğine, sicil uygun olsun olmasın aynı yanıt döner (maskeli
+ * telefon yok); uygun olmayan sicil için bekleme süresi ve gönderim sınırları bellekte
+ * taklit edilir. Doğrulamada hatalı / süresi dolmuş / kilitli kod ayrımı yapılmaz.
  */
 
 export const OTP_TTL_SEC = 5 * 60;
@@ -23,6 +27,71 @@ const OTP_LIMITS = [
   { windowSec: 60 * 60, max: 5 },
   { windowSec: 24 * 60 * 60, max: 10 },
 ] as const;
+
+function positiveIntEnv(name: string, fallback: number): number {
+  const n = Number.parseInt(process.env[name] ?? "", 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/**
+ * Kurum başına gönderim üst sınırları: çok sayıda IP'den farklı sicillere istek atılarak
+ * SMS faturasının şişirilmesini durdurur. Toplu değerlendirme sabahlarına yetecek kadar
+ * yüksek tutulmalı (OTP_ORG_HOURLY_MAX / OTP_ORG_DAILY_MAX).
+ */
+const ORG_LIMITS = [
+  { windowSec: 60 * 60, max: positiveIntEnv("OTP_ORG_HOURLY_MAX", 300) },
+  { windowSec: 24 * 60 * 60, max: positiveIntEnv("OTP_ORG_DAILY_MAX", 1500) },
+] as const;
+
+/**
+ * Uygun olmayan siciller için bekleme ve sınır taklidi (bellekte). Yanıtlar gerçek bir
+ * gönderimle aynı akışı izler; böylece tekrar isteyerek de kayıt varlığı anlaşılmaz.
+ * Süreç yeniden başlarsa sıfırlanır; bu yalnız taklidi etkiler, gerçek sınırlar veritabanında.
+ */
+const DECOY_MAX_KEYS = 10_000;
+const decoyRequests = new Map<string, number[]>();
+
+function decoyKey(employeeId: string): string {
+  return employeeId.trim().toLocaleUpperCase("tr");
+}
+
+export function decoyRequest(employeeId: string, now: Date): OtpRequestResult {
+  const key = decoyKey(employeeId);
+  const longest = Math.max(...OTP_LIMITS.map((l) => l.windowSec)) * 1000;
+  const times = (decoyRequests.get(key) ?? []).filter((t) => now.getTime() - t < longest);
+
+  const last = times[times.length - 1];
+  if (last !== undefined) {
+    const resendAt = new Date(last + OTP_RESEND_COOLDOWN_SEC * 1000);
+    if (resendAt > now) {
+      return {
+        kind: "sent",
+        expiresInSec: secondsUntil(new Date(last + OTP_TTL_SEC * 1000), now),
+        resendInSec: secondsUntil(resendAt, now),
+      };
+    }
+  }
+  for (const { windowSec, max } of OTP_LIMITS) {
+    const inWindow = times.filter((t) => now.getTime() - t < windowSec * 1000);
+    if (inWindow.length >= max) {
+      return { kind: "limited", retryAfterSec: secondsUntil(new Date(inWindow[0]! + windowSec * 1000), now) };
+    }
+  }
+
+  times.push(now.getTime());
+  if (!decoyRequests.has(key) && decoyRequests.size >= DECOY_MAX_KEYS) {
+    // En eski anahtar düşer: bellek sınırsız büyümez
+    const oldest = decoyRequests.keys().next().value;
+    if (oldest !== undefined) decoyRequests.delete(oldest);
+  }
+  decoyRequests.set(key, times);
+  return { kind: "sent", expiresInSec: OTP_TTL_SEC, resendInSec: OTP_RESEND_COOLDOWN_SEC };
+}
+
+/** Yalnız testler için */
+export function resetOtpDecoysForTest() {
+  decoyRequests.clear();
+}
 
 /**
  * Kodun kendisi saklanmaz: kayıt kimliğiyle tuzlanmış HMAC özeti tutulur. 6 haneli
@@ -96,19 +165,25 @@ async function findOtpCandidate(employeeId: string, now: Date): Promise<OtpCandi
 }
 
 export type OtpRequestResult =
-  | { kind: "unavailable" }
-  | { kind: "sent" | "already_sent"; maskedPhone: string; expiresInSec: number; resendInSec: number }
-  | { kind: "cooldown" | "limited"; retryAfterSec: number };
+  /** Gerçek gönderim, geçerli kodun hatırlatması ya da uygun olmayan sicil: dışarıdan ayırt edilmez */
+  | { kind: "sent"; expiresInSec: number; resendInSec: number }
+  | { kind: "limited"; retryAfterSec: number }
+  /** Kurumun saatlik/günlük SMS sınırı doldu */
+  | { kind: "org_limited"; retryAfterSec: number };
 
 /**
- * Kod üretir ve SMS'le gönderir. Bekleme süresi içindeki ikinci istekte yeni SMS
- * gönderilmez; geçerli kod için "zaten gönderildi" döner (sayfa yenilense de kalınan
- * yerden devam edilir). Sağlayıcı hatasında kayıt silinir ve hata yukarı fırlatılır.
+ * Kod üretir ve SMS'i arka planda gönderir. Bekleme süresi içindeki ikinci istekte yeni SMS
+ * gönderilmez; aynı biçimde kalan süreler döner (sayfa yenilense de kalınan yerden
+ * devam edilir). Sağlayıcı hatası yanıtı etkilemez: kayıt silinir ve loglanır.
  */
-export async function requestPortalOtp(employeeId: string, ipAddress: string | null): Promise<OtpRequestResult> {
+export async function requestPortalOtp(
+  employeeId: string,
+  ipAddress: string | null,
+  log?: OtpLogger,
+): Promise<OtpRequestResult> {
   const now = new Date();
   const candidate = await findOtpCandidate(employeeId, now);
-  if (!candidate) return { kind: "unavailable" };
+  if (!candidate) return decoyRequest(employeeId, now);
 
   const otpId = randomUUID();
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -129,14 +204,13 @@ export async function requestPortalOtp(employeeId: string, ipAddress: string | n
           latest.expiresAt > now &&
           latest.attempts < OTP_MAX_ATTEMPTS &&
           latest.phone === candidate.phone;
-        return stillUsable
-          ? {
-              kind: "already_sent",
-              maskedPhone: maskTrMobile(latest.phone),
-              expiresInSec: secondsUntil(latest.expiresAt, now),
-              resendInSec: secondsUntil(resendAt, now),
-            }
-          : { kind: "cooldown", retryAfterSec: secondsUntil(resendAt, now) };
+        // Bekleme süresinde yeni SMS yok; yanıt ilk gönderimle aynı biçimde (geçerli kod
+        // yoksa da: kilitli ya da tüketilmiş kodun varlığı dışarıdan anlaşılmasın)
+        return {
+          kind: "sent",
+          expiresInSec: stillUsable ? secondsUntil(latest.expiresAt, now) : secondsUntil(resendAt, now),
+          resendInSec: secondsUntil(resendAt, now),
+        };
       }
     }
 
@@ -160,6 +234,24 @@ export async function requestPortalOtp(employeeId: string, ipAddress: string | n
       }
     }
 
+    // Kurum geneli sınır (tüm personelin gönderimleri)
+    for (const { windowSec, max } of ORG_LIMITS) {
+      const since = new Date(now.getTime() - windowSec * 1000);
+      const recent = await tx.portalLoginOtp.findMany({
+        where: { personnel: { organizationId: candidate.organizationId }, createdAt: { gt: since } },
+        orderBy: { createdAt: "desc" },
+        take: max,
+        select: { createdAt: true },
+      });
+      if (recent.length >= max) {
+        const oldest = recent[recent.length - 1]!.createdAt;
+        return {
+          kind: "org_limited",
+          retryAfterSec: secondsUntil(new Date(oldest.getTime() + windowSec * 1000), now),
+        };
+      }
+    }
+
     await tx.portalLoginOtp.create({
       data: {
         id: otpId,
@@ -174,28 +266,38 @@ export async function requestPortalOtp(employeeId: string, ipAddress: string | n
   });
   if (decision) return decision;
 
-  try {
-    const { orderId } = await sendSms(candidate.phone, otpMessage(code));
-    await prisma.portalLoginOtp.update({ where: { id: otpId }, data: { providerOrderId: orderId } });
-  } catch (err) {
-    // Gönderilemeyen kod kullanılamaz; bekleme süresini ve sınırları da doldurmasın
-    await prisma.portalLoginOtp.delete({ where: { id: otpId } }).catch(() => undefined);
-    throw err;
-  }
+  // SMS yanıttan sonra, arka planda gönderilir: yanıt süresi ve sağlayıcı hatası, uygun
+  // olmayan sicile verilen yanıttan ayırt edilemez. Gönderilemezse kayıt silinir (kod
+  // kullanılamaz, bekleme süresini ve sınırları doldurmaz); kişi hemen yeniden isteyebilir.
+  void deliverOtp(otpId, candidate.phone, code, log);
 
-  return {
-    kind: "sent",
-    maskedPhone: maskTrMobile(candidate.phone),
-    expiresInSec: OTP_TTL_SEC,
-    resendInSec: OTP_RESEND_COOLDOWN_SEC,
-  };
+  return { kind: "sent", expiresInSec: OTP_TTL_SEC, resendInSec: OTP_RESEND_COOLDOWN_SEC };
 }
 
+/** Numara ve kod log'a yazılmaz; yalnız sağlayıcının durum kodu */
+export type OtpLogger = { error: (obj: Record<string, unknown>, msg: string) => void };
+
+async function deliverOtp(otpId: string, phone: string, code: string, log: OtpLogger | undefined) {
+  try {
+    const { orderId } = await sendSms(phone, otpMessage(code));
+    await prisma.portalLoginOtp.update({ where: { id: otpId }, data: { providerOrderId: orderId } });
+  } catch (err) {
+    await prisma.portalLoginOtp.delete({ where: { id: otpId } }).catch(() => undefined);
+    const e = err as { providerCode?: string | null; message?: string };
+    log?.error(
+      { providerCode: e.providerCode ?? null, providerMessage: e.message ?? String(err) },
+      "portal OTP SMS gönderilemedi",
+    );
+  }
+}
+
+/**
+ * Hatalı, süresi dolmuş, kilitli ya da hiç gönderilmemiş kod aynı sonucu verir: kalan
+ * deneme sayısı da söylenmez (kayıtlı sicilde azalır, kayıtsızda azalmazdı).
+ */
 export type OtpVerifyResult =
   | { kind: "ok"; session: Awaited<ReturnType<typeof issuePortalSession>> }
-  | { kind: "invalid"; remainingAttempts: number }
-  | { kind: "expired" }
-  | { kind: "locked" };
+  | { kind: "invalid" };
 
 /**
  * Kodu doğrular; doğruysa kodu tüketip portal oturumu açar. Yalnız son gönderilen kod
@@ -209,27 +311,26 @@ export async function verifyPortalOtp(
 ): Promise<OtpVerifyResult> {
   const now = new Date();
   const candidate = await findOtpCandidate(employeeId, now);
-  if (!candidate) return { kind: "expired" };
+  if (!candidate) return { kind: "invalid" };
 
   const otp = await prisma.portalLoginOtp.findFirst({
     where: { personnelId: candidate.id },
     orderBy: { createdAt: "desc" },
   });
   if (!otp || otp.consumedAt || otp.expiresAt <= now || otp.phone !== candidate.phone) {
-    return { kind: "expired" };
+    return { kind: "invalid" };
   }
-  if (otp.attempts >= OTP_MAX_ATTEMPTS) return { kind: "locked" };
+  if (otp.attempts >= OTP_MAX_ATTEMPTS) return { kind: "invalid" };
 
   // Deneme hakkı karşılaştırmadan önce düşülür: eşzamanlı istekler sınırı aşamaz
   const counted = await prisma.portalLoginOtp.updateMany({
     where: { id: otp.id, consumedAt: null, attempts: { lt: OTP_MAX_ATTEMPTS } },
     data: { attempts: { increment: 1 } },
   });
-  if (counted.count !== 1) return { kind: "locked" };
+  if (counted.count !== 1) return { kind: "invalid" };
 
   if (!codeMatches(otp.id, code, otp.codeHash)) {
-    const remainingAttempts = OTP_MAX_ATTEMPTS - (otp.attempts + 1);
-    return remainingAttempts > 0 ? { kind: "invalid", remainingAttempts } : { kind: "locked" };
+    return { kind: "invalid" };
   }
 
   // Tek kullanımlık: aynı kodla eşzamanlı ikinci giriş açılmaz
@@ -237,7 +338,7 @@ export async function verifyPortalOtp(
     where: { id: otp.id, consumedAt: null },
     data: { consumedAt: now },
   });
-  if (consumed.count !== 1) return { kind: "expired" };
+  if (consumed.count !== 1) return { kind: "invalid" };
 
   return { kind: "ok", session: await issuePortalSession(fastify, candidate) };
 }

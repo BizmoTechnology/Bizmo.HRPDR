@@ -1,4 +1,4 @@
-# PotansiyelHaritası — AI Destekli Personel Değerlendirme Platformu
+# Bizmo.Atlas — AI Destekli Personel Değerlendirme Platformu
 ## Cursor Development Specification v1.1
 
 ---
@@ -64,7 +64,7 @@ AI destekli soru setleri ve derin analiz ile ölçen, raporlayan ve yönlendiren
 ## 3. Monorepo Klasör Yapısı
 
 ```
-potansiyel-haritasi/
+bizmo-atlas/
 ├── apps/
 │   ├── web/                        # Next.js — Admin + HR Paneli
 │   │   ├── app/
@@ -1559,8 +1559,8 @@ PORTAL_URL=https://portal.example.com
 CORS_ORIGINS=https://app.example.com,https://portal.example.com
 
 # Veritabanı
-DATABASE_URL=postgresql://phuser:strongpassword@localhost:5432/potansiyel_haritasi
-POSTGRES_DB=potansiyel_haritasi
+DATABASE_URL=postgresql://phuser:strongpassword@localhost:5432/Bizmo.Atlas
+POSTGRES_DB=Bizmo.Atlas
 POSTGRES_USER=phuser
 POSTGRES_PASSWORD=strongpassword
 
@@ -1589,7 +1589,7 @@ SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=noreply@example.com
 SMTP_PASS=...
-EMAIL_FROM=PotansiyelHaritası <noreply@example.com>
+EMAIL_FROM=Bizmo.Atlas <noreply@example.com>
 
 # Dosya yükleme
 UPLOAD_DIR=./uploads
@@ -1901,4 +1901,4 @@ apps/web/
 
 ---
 
-*Son güncelleme: 2026 — PotansiyelHaritası v1.1 Development Specification*
+*Son güncelleme: 2026 — Bizmo.Atlas v1.1 Development Specification*

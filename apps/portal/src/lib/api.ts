@@ -94,9 +94,11 @@ api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError) => {
     const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
-    // Giriş/yenileme/çıkış çağrılarında 401 normal bir sonuçtur (ör. hatalı şifre);
-    // çıkış refresh token ile yapıldığından access token gerektirmez.
-    const isAuthCall = /\/api\/auth\/portal\/(login|refresh|logout)(\?|$)/.test(original?.url ?? "");
+    // Giriş/yenileme/çıkış çağrılarında 401 normal bir sonuçtur (ör. hatalı şifre ya da
+    // SMS kodu); çıkış refresh token ile yapıldığından access token gerektirmez.
+    const isAuthCall = /\/api\/auth\/portal\/(login|refresh|logout|otp\/request|otp\/verify)(\?|$)/.test(
+      original?.url ?? "",
+    );
 
     if (error.response?.status === 401 && original && !original._retry && !isAuthCall) {
       original._retry = true;
@@ -138,4 +140,12 @@ export async function logout() {
     // Sunucuya ulaşılamasa da yerel oturum temizlenir
   }
   clearSession();
+  // Bizmo.ID ile açılan oturumda Bizmo.ID oturumu da kapatılır; tarayıcı Bizmo.ID'nin
+  // çıkış adresine gider ve giriş ekranına döner (çağıranın yönlendirmesi beklenmez)
+  const { portalBizmoIdLogoutUrl } = await import("./bizmo-id");
+  const endSessionUrl = await portalBizmoIdLogoutUrl();
+  if (endSessionUrl && typeof window !== "undefined") {
+    window.location.assign(endSessionUrl);
+    await new Promise<never>(() => undefined);
+  }
 }

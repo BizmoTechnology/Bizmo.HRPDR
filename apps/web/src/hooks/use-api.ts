@@ -445,6 +445,41 @@ export function useAiStatus() {
   });
 }
 
+/* ─── SMS (İletimerkezi) ─── */
+
+export interface SmsStatus {
+  provider: string;
+  /** Sunucuda ILETIMERKEZI_* tanımlı */
+  configured: boolean;
+  /** Tanımlı ve sağlayıcıda bakiye sorgusuyla doğrulandı */
+  connected: boolean;
+  sender: string | null;
+  balance: { amount: string | null; sms: string | null } | null;
+  error: string | null;
+  /** Portalda erişebileceği aktif değerlendirmesi olan personel */
+  assignedCount: number;
+  /** Bunlardan geçerli cep telefonu kayıtlı olmayanlar (SMS ile giremez) */
+  missingPhoneCount: number;
+}
+
+/** GET /api/sms-status — SMS ile personel girişinin durumu (tüm panel kullanıcıları) */
+export function useSmsStatus() {
+  return useQuery({
+    queryKey: ["sms-status"],
+    queryFn: () => get<SmsStatus>("/api/sms-status"),
+    staleTime: 60_000,
+  });
+}
+
+/** Sağlayıcı bağlantısını önbelleği atlayarak yeniden denetler */
+export function useRecheckSmsStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => get<SmsStatus>("/api/sms-status?refresh=1"),
+    onSuccess: (data) => qc.setQueryData(["sms-status"], data),
+  });
+}
+
 /** Yapılandırma değişince liste ve bağlantı durumu birlikte yenilenir */
 function invalidateAiConfig(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: ["ai-config"] });
@@ -647,7 +682,7 @@ export interface PersonnelRow {
   lastName: string;
   email: string;
   position: string;
-  status: "ACTIVE" | "INACTIVE" | "ON_LEAVE";
+  status: "ACTIVE" | "INACTIVE" | "ON_LEAVE" | "TERMINATED";
   experienceYear: number;
   department: { id: string; name: string } | null;
 }
@@ -725,6 +760,8 @@ export interface AssessmentDetail extends AssessmentRow {
   description: string | null;
   questionSetId: string;
   createdBy?: { name: string };
+  /** null = kurum varsayılanı (bkz. hooks/use-sharing.ts) */
+  shareWithEmployee?: boolean | null;
 }
 
 export interface SessionRow {
@@ -748,6 +785,8 @@ export interface QuestionSetRow {
   isDefault: boolean;
   version: number;
   itemCount?: number;
+  /** "360" etiketli (başkası hakkında yazılmış) soru sayısı */
+  form360Count?: number;
   weightLogical?: number;
   weightLeadership?: number;
   weightSocial?: number;
@@ -779,6 +818,9 @@ export interface QuestionRow {
   phase: string;
   choicesJson: unknown | null;
   weight: number;
+  tags?: string[];
+  /** Ters madde (SCALE) / puan anahtarı (MULTIPLE_CHOICE) */
+  scoring?: { reverse?: boolean; key?: Record<string, number> } | null;
 }
 
 /* ─── Session Detail Types ─── */
@@ -815,7 +857,17 @@ export interface AnswerRow {
   choiceKey: string | null;
   durationSec: number | null;
   aiScore: number | null;
-  question?: { text: string; dimension: string };
+  /** Deterministik puan (0–10): skala ve puan anahtarlı seçimler; diğerleri null */
+  score?: number | null;
+  choiceLabel?: string | null;
+  question?: {
+    text: string;
+    dimension: string;
+    type?: string;
+    minScale?: number | null;
+    maxScale?: number | null;
+    scoring?: { reverse?: boolean; key?: Record<string, number> } | null;
+  };
 }
 
 export interface SessionEvent {

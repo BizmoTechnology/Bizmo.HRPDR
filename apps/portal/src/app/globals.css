@@ -1,5 +1,5 @@
 /*
- * PotansiyelHaritası · Personel portalı — Bizmo Universal Theme (@bizmo/theme, DESIGN.md)
+ * Bizmo.Atlas · Personel portalı — Bizmo Universal Theme (@bizmo/theme, DESIGN.md)
  *
  * Katman sırası: Tailwind preflight (tw-base) < Bizmo bileşenleri (@layer bizmo, bz-* sınıfları)
  * < uygulamanın kendi stilleri ve Tailwind utility'leri. Böylece preflight bz-* sınıflarını ezmez,
@@ -40,9 +40,7 @@
     letter-spacing: -0.015em;
   }
 
-  ::selection {
-    background: rgb(109 185 44 / 0.28);
-  }
+  /* Seçim rengi temadan gelir (components.css → :where(.bz-root) ::selection) */
 }
 
 @layer components {
@@ -70,6 +68,20 @@
     box-shadow: var(--bz-shadow-3);
     -webkit-backdrop-filter: blur(var(--bz-glass-blur)) saturate(var(--bz-glass-saturate));
     backdrop-filter: blur(var(--bz-glass-blur)) saturate(var(--bz-glass-saturate));
+  }
+}
+
+@layer components {
+  /* SMS kodu kutuları (.bz-otp): 6 × 44px dar telefonda (320px) kartı taşırır; kutular
+     satırı eşit paylaşır, en çok 48px. Yükseklik ve yazı temadan gelir. */
+  .bz-otp {
+    justify-content: center;
+  }
+  .bz-otp > input {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    max-width: 48px;
   }
 }
 

@@ -172,11 +172,15 @@ export type OtpRequestResult =
   | { kind: "org_limited"; retryAfterSec: number };
 
 /**
- * Kod üretir ve SMS'le gönderir. Bekleme süresi içindeki ikinci istekte yeni SMS
- * gönderilmez; geçerli kod için "zaten gönderildi" döner (sayfa yenilense de kalınan
- * yerden devam edilir). Sağlayıcı hatasında kayıt silinir ve hata yukarı fırlatılır.
+ * Kod üretir ve SMS'i arka planda gönderir. Bekleme süresi içindeki ikinci istekte yeni SMS
+ * gönderilmez; aynı biçimde kalan süreler döner (sayfa yenilense de kalınan yerden
+ * devam edilir). Sağlayıcı hatası yanıtı etkilemez: kayıt silinir ve loglanır.
  */
-export async function requestPortalOtp(employeeId: string, ipAddress: string | null): Promise<OtpRequestResult> {
+export async function requestPortalOtp(
+  employeeId: string,
+  ipAddress: string | null,
+  log?: OtpLogger,
+): Promise<OtpRequestResult> {
   const now = new Date();
   const candidate = await findOtpCandidate(employeeId, now);
   if (!candidate) return decoyRequest(employeeId, now);
@@ -262,16 +266,29 @@ export async function requestPortalOtp(employeeId: string, ipAddress: string | n
   });
   if (decision) return decision;
 
-  try {
-    const { orderId } = await sendSms(candidate.phone, otpMessage(code));
-    await prisma.portalLoginOtp.update({ where: { id: otpId }, data: { providerOrderId: orderId } });
-  } catch (err) {
-    // Gönderilemeyen kod kullanılamaz; bekleme süresini ve sınırları da doldurmasın
-    await prisma.portalLoginOtp.delete({ where: { id: otpId } }).catch(() => undefined);
-    throw err;
-  }
+  // SMS yanıttan sonra, arka planda gönderilir: yanıt süresi ve sağlayıcı hatası, uygun
+  // olmayan sicile verilen yanıttan ayırt edilemez. Gönderilemezse kayıt silinir (kod
+  // kullanılamaz, bekleme süresini ve sınırları doldurmaz); kişi hemen yeniden isteyebilir.
+  void deliverOtp(otpId, candidate.phone, code, log);
 
   return { kind: "sent", expiresInSec: OTP_TTL_SEC, resendInSec: OTP_RESEND_COOLDOWN_SEC };
+}
+
+/** Numara ve kod log'a yazılmaz; yalnız sağlayıcının durum kodu */
+export type OtpLogger = { error: (obj: Record<string, unknown>, msg: string) => void };
+
+async function deliverOtp(otpId: string, phone: string, code: string, log: OtpLogger | undefined) {
+  try {
+    const { orderId } = await sendSms(phone, otpMessage(code));
+    await prisma.portalLoginOtp.update({ where: { id: otpId }, data: { providerOrderId: orderId } });
+  } catch (err) {
+    await prisma.portalLoginOtp.delete({ where: { id: otpId } }).catch(() => undefined);
+    const e = err as { providerCode?: string | null; message?: string };
+    log?.error(
+      { providerCode: e.providerCode ?? null, providerMessage: e.message ?? String(err) },
+      "portal OTP SMS gönderilemedi",
+    );
+  }
 }
 
 /**

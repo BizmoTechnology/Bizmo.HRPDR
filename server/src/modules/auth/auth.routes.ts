@@ -28,8 +28,6 @@ import { prisma } from "../../lib/prisma.js";
 import { sendMail } from "../../lib/mailer.js";
 import {
   isSmsConfigured,
-  SmsNotConfiguredError,
-  SmsProviderError,
   SMS_NOT_CONNECTED_MESSAGE,
 } from "../../lib/iletimerkezi.js";
 import { requestPortalOtp, verifyPortalOtp } from "./portal-otp.service.js";
@@ -337,63 +335,41 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    try {
-      const result = await requestPortalOtp(employeeId, request.ip);
+    const result = await requestPortalOtp(employeeId, request.ip, request.log);
+    // SMS arka planda gönderilir; sağlayıcı hatası bu yanıta yansımaz (kayıt sızmaz)
 
-      switch (result.kind) {
-        case "sent":
-          // Sicil uygun olsun olmasın aynı yanıt: kayıt varlığı ve telefon bilgisi sızmaz
-          return reply.send({
-            data: {
-              status: "SENT",
-              expiresInSec: result.expiresInSec,
-              resendInSec: result.resendInSec,
-            },
+    switch (result.kind) {
+      case "sent":
+        // Sicil uygun olsun olmasın aynı yanıt: kayıt varlığı ve telefon bilgisi sızmaz
+        return reply.send({
+          data: {
+            status: "SENT",
+            expiresInSec: result.expiresInSec,
+            resendInSec: result.resendInSec,
+          },
+        });
+      case "limited":
+        return reply
+          .status(429)
+          .header("Retry-After", String(result.retryAfterSec))
+          .send({
+            code: "OTP_RATE_LIMITED",
+            message: "Çok fazla kod istendi. Bir süre sonra tekrar deneyin ya da şifrenizle giriş yapın.",
+            retryAfterSec: result.retryAfterSec,
+            traceId: request.traceId,
           });
-        case "limited":
-          return reply
-            .status(429)
-            .header("Retry-After", String(result.retryAfterSec))
-            .send({
-              code: "OTP_RATE_LIMITED",
-              message: "Çok fazla kod istendi. Bir süre sonra tekrar deneyin ya da şifrenizle giriş yapın.",
-              retryAfterSec: result.retryAfterSec,
-              traceId: request.traceId,
-            });
-        case "org_limited":
-          // Personel ya da numara loglanmaz; olağan dışı yoğunluk İK/BT'nin göreceği bir uyarıdır
-          request.log.warn({ retryAfterSec: result.retryAfterSec }, "portal OTP kurum sınırına ulaşıldı");
-          return reply
-            .status(429)
-            .header("Retry-After", String(result.retryAfterSec))
-            .send({
-              code: "SMS_TEMPORARILY_LIMITED",
-              message: "Şu anda SMS kodu gönderilemiyor. Şifrenizle giriş yapın ya da biraz sonra tekrar deneyin.",
-              retryAfterSec: result.retryAfterSec,
-              traceId: request.traceId,
-            });
-      }
-    } catch (err) {
-      if (err instanceof SmsNotConfiguredError) {
-        return reply.status(503).send({
-          code: "SMS_NOT_CONNECTED",
-          message: `${SMS_NOT_CONNECTED_MESSAGE} Şifrenizle giriş yapın ya da İK departmanınıza başvurun.`,
-          traceId: request.traceId,
-        });
-      }
-      if (err instanceof SmsProviderError) {
-        // Numara ve kod log'a yazılmaz; yalnız sağlayıcının durum kodu
-        request.log.error(
-          { providerCode: err.providerCode, providerMessage: err.message },
-          "portal OTP SMS gönderilemedi",
-        );
-        return reply.status(502).send({
-          code: "SMS_SEND_FAILED",
-          message: "SMS gönderilemedi. Lütfen biraz sonra tekrar deneyin ya da şifrenizle giriş yapın.",
-          traceId: request.traceId,
-        });
-      }
-      throw err;
+      case "org_limited":
+        // Personel ya da numara loglanmaz; olağan dışı yoğunluk İK/BT'nin göreceği bir uyarıdır
+        request.log.warn({ retryAfterSec: result.retryAfterSec }, "portal OTP kurum sınırına ulaşıldı");
+        return reply
+          .status(429)
+          .header("Retry-After", String(result.retryAfterSec))
+          .send({
+            code: "SMS_TEMPORARILY_LIMITED",
+            message: "Şu anda SMS kodu gönderilemiyor. Şifrenizle giriş yapın ya da biraz sonra tekrar deneyin.",
+            retryAfterSec: result.retryAfterSec,
+            traceId: request.traceId,
+          });
     }
   });
 

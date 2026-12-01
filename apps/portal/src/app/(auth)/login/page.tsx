@@ -40,7 +40,6 @@ type Method = "sms" | "password";
 
 interface OtpSent {
   employeeId: string;
-  maskedPhone: string;
   expiresAt: number;
   resendAt: number;
 }
@@ -124,24 +123,24 @@ export default function PortalLoginPage() {
     setAlert(null);
     try {
       const res = await api.post<{
-        data: { status: "SENT" | "ALREADY_SENT"; maskedPhone: string; expiresInSec: number; resendInSec: number };
+        data: { status: "SENT"; expiresInSec: number; resendInSec: number };
       }>("/api/auth/portal/otp/request", { employeeId });
       const d = res.data.data;
       const t = Date.now();
       setSent({
         employeeId,
-        maskedPhone: d.maskedPhone,
         expiresAt: t + d.expiresInSec * 1000,
         resendAt: t + d.resendInSec * 1000,
       });
       setCode("");
       setCodeInvalid(false);
-      toast.success(d.status === "SENT" ? "Kod gönderildi" : "Kodunuz zaten gönderildi; SMS'inizi kontrol edin");
+      // Sunucu sicilin uygun olup olmadığını söylemez; mesaj buna göre koşullu
+      toast.success("Kod isteğiniz alındı");
       window.setTimeout(() => otpRef.current?.focus(), 50);
     } catch (err) {
       const c = errorCode(err);
       if (c === "SMS_NOT_CONNECTED") setSmsAvailable(false);
-      const wait = c === "OTP_COOLDOWN" || c === "OTP_RATE_LIMITED" || c === "RATE_LIMITED";
+      const wait = c === "OTP_RATE_LIMITED" || c === "SMS_TEMPORARILY_LIMITED" || c === "RATE_LIMITED";
       setAlert({
         tone: c === "SMS_NOT_CONNECTED" || wait ? "warning" : "danger",
         title: c === "SMS_NOT_CONNECTED" ? "SMS entegrasyonu bağlı değil" : wait ? "Biraz bekleyin" : "Kod gönderilemedi",
@@ -166,13 +165,10 @@ export default function PortalLoginPage() {
       const res = await api.post("/api/auth/portal/otp/verify", { employeeId: sent.employeeId, code: value });
       finishLogin(res.data.data);
     } catch (err) {
-      const c = errorCode(err);
+      // OTP_INVALID: hatalı, süresi dolmuş ya da kilitli kod ayrımı yapılmaz (kayıt varlığı sızmaz);
+      // kişi tekrar dener ya da bekleme süresi bitince yeni kod ister
       setCodeInvalid(true);
       setCode("");
-      if (c === "OTP_LOCKED" || c === "OTP_EXPIRED") {
-        // Bu kod artık kullanılamaz; yeni kod, gönderimden 60 sn sonra istenebilir
-        setSent((s) => (s ? { ...s, expiresAt: Date.now() } : s));
-      }
       setAlert({
         tone: "danger",
         title: "Giriş yapılamadı",
@@ -236,8 +232,8 @@ export default function PortalLoginPage() {
           <p className="bz-auth__sub">{heading.sub}</p>
         ) : sent ? (
           <p className="bz-auth__sub" id="otp-help">
-            <span className="whitespace-nowrap font-mono font-semibold text-foreground">{sent.maskedPhone}</span>{" "}
-            numaralı telefonunuza gönderilen 6 haneli kodu girin.
+            Sicil numaranız kayıtlıysa ve aktif bir değerlendirmeniz varsa, kayıtlı cep telefonunuza 6 haneli
+            bir kod gönderildi. Kod gelmezse İK departmanınıza başvurun ya da şifrenizle giriş yapın.
           </p>
         ) : null}
 

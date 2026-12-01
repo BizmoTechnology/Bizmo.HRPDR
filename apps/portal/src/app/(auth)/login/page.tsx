@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AppMark } from "@/components/AppMark";
+import { BizmoIdPortalLogin } from "@/components/BizmoIdPortalLogin";
 import { api, errorMessage, saveSession } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ export default function PortalLoginPage() {
       const { accessToken, refreshToken, personnel } = res.data.data;
       saveSession({ accessToken, refreshToken, personnel });
       toast.success(`Hoş geldiniz, ${personnel.firstName}!`);
-      router.replace("/welcome");
+      router.replace("/home");
     } catch (err: unknown) {
       // Giriş hatası kart içinde kalıcı uyarı olarak gösterilir (DESIGN.md §39: durumlar .bz-alert ile)
       setFormError(errorMessage(err, "Sicil numarası veya şifre hatalı"));
@@ -64,7 +65,7 @@ export default function PortalLoginPage() {
         <div className="bz-auth__brand">
           <AppMark size="sm" />
           <span className="min-w-0">
-            PotansiyelHaritası
+            Bizmo.Atlas
             <span className="mt-1 block font-sans text-xs font-medium text-fg3">
               Personel değerlendirme portalı
             </span>
@@ -76,6 +77,8 @@ export default function PortalLoginPage() {
           Değerlendirmeye başlamak için sicil numaranız ve şifrenizle giriş yapın.
         </p>
 
+        <BizmoIdPortalLogin />
+
         {formError && (
           <div role="alert" className="bz-alert bz-alert--danger">
             <AlertCircle aria-hidden="true" />
@@ -86,7 +89,7 @@ export default function PortalLoginPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4">
+        <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4">
           {/* Sicil no — 16px yazı: iOS odakta sayfayı yakınlaştırmasın */}
           <div className="bz-form-row">
             <label htmlFor="portal-employee-id" className="bz-label">

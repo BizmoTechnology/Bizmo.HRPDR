@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  ClipboardList, Clock, MessageCircle, ArrowRight, Shield, CalendarX2,
-  AlertCircle, LogOut, RotateCcw, ChevronDown, FileText,
+  ClipboardList, Clock, MessageCircle, ArrowRight, Shield, Loader2, CalendarX2,
+  AlertCircle, LogOut, RotateCcw, ChevronDown, FileText, LayoutDashboard,
 } from "lucide-react";
 import { toast } from "sonner";
 import { GlassCard } from "@ph/ui";
 import { PortalHeader } from "@/components/PortalHeader";
+import { ReviewsEntryLink } from "@/components/ReviewsEntryLink";
 import { api, errorMessage, getPersonnel, hasToken, logout } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -107,7 +108,11 @@ export default function WelcomePage() {
         transition={{ duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] }}
       >
         <PortalHeader>
-          {/* İkincil eylem üst satırda: telefonda kaydırmadan erişilir, dokunmatikte 44px */}
+          {/* İkincil eylemler üst satırda: telefonda kaydırmadan erişilir, dokunmatikte 44px */}
+          <button type="button" onClick={() => router.push("/home")} className="bz-btn bz-btn--ghost text-fg2">
+            <LayoutDashboard />
+            Panelim
+          </button>
           <button type="button" onClick={handleLogout} className="bz-btn bz-btn--ghost text-fg2">
             <LogOut />
             Çıkış yap
@@ -331,6 +336,8 @@ export default function WelcomePage() {
             </>
           )}
         </GlassCard>
+
+        {!loading && <ReviewsEntryLink />}
       </motion.div>
     </main>
   );

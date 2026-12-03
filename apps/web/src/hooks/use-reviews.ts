@@ -137,6 +137,8 @@ export interface ItemResult {
   byGroup: Partial<Record<ReviewRelation, number>>;
   /** Ters puanlanan madde: puan çevrilmiştir (yüksek = olumlu); metin olumsuz ifadedir */
   reverse?: boolean;
+  /** Seçenekli maddede verilen cevap (ör. "Kısmen") */
+  answers: Partial<Record<"SELF" | "MANAGER", string>>;
 }
 
 export interface SubjectResults {
@@ -174,6 +176,21 @@ export interface SubjectResults {
   developmentAreas: ItemResult[];
   blindSpots: ItemResult[];
   hiddenStrengths: ItemResult[];
+  outcomes: Array<{
+    questionId: string;
+    questionText: string;
+    relation: "SELF" | "MANAGER";
+    raterName: string;
+    answer: string;
+  }>;
+  trainings: Array<{
+    name: string;
+    total: number;
+    ok: number;
+    partial: number;
+    nok: number;
+    status: "REQUIRED" | "PLAN" | "NOT_NEEDED" | "IN_PROGRESS";
+  }>;
   comments: Array<{
     id: string;
     relation: ReviewRelation;

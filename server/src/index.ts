@@ -33,6 +33,7 @@ import aiChatRoutes from "./modules/ai-chat/ai-chat.routes.js";
 import smsStatusRoutes from "./modules/sms/sms.routes.js";
 import performanceRoutes from "./modules/review-cycles/index.js";
 import careerPlansRoutes from "./modules/career-plans/career-plans.routes.js";
+import trainingsRoutes from "./modules/trainings/trainings.routes.js";
 import orgSettingsRoutes from "./modules/org-settings/org-settings.routes.js";
 import portalMeRoutes from "./modules/portal-me/portal-me.routes.js";
 import { requeueStaleAnalyses } from "./services/session-analysis.service.js";
@@ -160,6 +161,7 @@ await app.register(aiChatRoutes, { prefix: "/api/ai-chat" });
 await app.register(smsStatusRoutes, { prefix: "/api/sms-status" });
 await app.register(performanceRoutes, { prefix: "/api" });
 await app.register(careerPlansRoutes, { prefix: "/api/personnel/:personnelId/career-plans" });
+await app.register(trainingsRoutes, { prefix: "/api/personnel/:personnelId/trainings" });
 await app.register(orgSettingsRoutes, { prefix: "/api/org-settings" });
 await app.register(portalMeRoutes, { prefix: "/api/portal/me" });
 

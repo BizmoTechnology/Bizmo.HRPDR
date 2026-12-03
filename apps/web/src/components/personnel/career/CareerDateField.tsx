@@ -34,6 +34,7 @@ export function CareerDateField({
   value,
   onChange,
   label,
+  placeholder = "Hedef tarih",
   disabled,
   className,
 }: {
@@ -41,6 +42,7 @@ export function CareerDateField({
   onChange: (value: string | null) => void;
   /** Ekran okuyucu adı, ör. "1. adımın hedef tarihi" */
   label: string;
+  placeholder?: string;
   disabled?: boolean;
   className?: string;
 }) {
@@ -63,7 +65,7 @@ export function CareerDateField({
             )}
           >
             <CalendarIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="truncate">{text ?? "Hedef tarih"}</span>
+            <span className="truncate">{text ?? placeholder}</span>
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">

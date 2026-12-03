@@ -85,6 +85,7 @@ export interface PortalReviewResult {
   developmentAreas: PortalReviewItem[];
   blindSpots: PortalReviewItem[];
   hiddenStrengths: PortalReviewItem[];
+  outcomes: Array<{ questionText: string; answer: string }>;
   comments: Array<{ relation: PortalReviewTask["relation"]; questionText: string; text: string }>;
 }
 

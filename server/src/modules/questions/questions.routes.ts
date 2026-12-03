@@ -46,7 +46,7 @@ const createSchema = z.object({
   isActive: z.boolean().default(true),
   isAiGenerated: z.boolean().default(false),
   aiModel: z.string().max(100).optional(),
-  tags: z.array(z.string().max(50)).default([]),
+  tags: z.array(z.string().max(100)).default([]),
   language: z.string().max(10).default("tr"),
 });
 

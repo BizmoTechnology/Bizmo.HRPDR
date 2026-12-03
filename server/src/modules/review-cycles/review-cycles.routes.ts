@@ -15,6 +15,7 @@ import { buildQuestionSetSnapshot } from "../../services/session-questions.servi
 import {
   DEFAULT_RATER_WEIGHTS,
   getSubjectResults,
+  isScoredQuestion,
   readRaterWeights,
   REVIEW_RELATIONS,
   toResultSummary,
@@ -443,11 +444,11 @@ export const reviewCycleRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const snapshot = await buildQuestionSetSnapshot(cycle.questionSetId);
-    if (!snapshot.questions.some((q) => q.type === "SCALE")) {
+    if (!snapshot.questions.some(isScoredQuestion)) {
       throw new HttpError(
-        "Seçilen soru setinde ölçek (SCALE) sorusu yok; 360° puanı hesaplanamaz",
+        "Seçilen soru setinde puanlanan soru yok (ölçek ya da puan anahtarlı seçenek); sonuç hesaplanamaz",
         409,
-        "NO_SCALE_QUESTIONS",
+        "NO_SCORED_QUESTIONS",
       );
     }
 

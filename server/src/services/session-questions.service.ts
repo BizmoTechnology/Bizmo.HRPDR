@@ -20,6 +20,8 @@ export interface SnapshotQuestion {
   maxScale: number | null;
   order: number;
   isRequired: boolean;
+  /** Eğitim eşlemesi (`egitim:*`) gibi iç etiketler; eski snapshot'larda yoktur, personele gönderilmez */
+  tags?: string[];
 }
 
 /**
@@ -68,6 +70,7 @@ export async function buildQuestionSetSnapshot(
         maxScale: item.question.maxScale,
         order: item.order,
         isRequired: item.isRequired,
+        tags: item.question.tags,
       })),
   };
 }

@@ -265,6 +265,8 @@ export const reviewPortalRoutes: FastifyPluginAsync = async (fastify) => {
         throw new HttpError("Lütfen seçeneklerden birini seçin", 400, "INVALID_ANSWER");
       }
       choiceKey = k;
+      // Formdaki "Açıklama" sütunu: seçimin yanında isteğe bağlı not
+      textAnswer = body.textAnswer?.trim() || null;
     } else {
       textAnswer = body.textAnswer?.trim() || null;
       // İsteğe bağlı açık uçlu soru boş bırakılabilir: kayıt silinir

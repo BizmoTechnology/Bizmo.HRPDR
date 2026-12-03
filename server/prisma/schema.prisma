@@ -206,6 +206,7 @@ model Personnel {
   reviewSubjects      ReviewSubject[]      @relation("ReviewSubjectPersonnel")
   reviewAssignments   ReviewAssignment[]   @relation("ReviewAssignmentRater")
   careerPlans         CareerPlan[]
+  trainings           PersonnelTraining[]
 
   @@unique([organizationId, employeeId])
   @@unique([organizationId, email])
@@ -997,4 +998,36 @@ model CareerPlan {
 
   @@unique([personnelId, version])
   @@index([organizationId, personnelId])
+}
+
+// ─── Eğitim takibi ───
+// Eğitim ihtiyacı yönetici formlarından hesaplanır (saklanmaz); burada yalnız İK'nın
+// takip bilgisi durur: durum, eğitmen, planlanan ve tamamlanan tarih.
+
+enum TrainingTrackStatus {
+  NOT_NEEDED
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+}
+
+model PersonnelTraining {
+  id             String              @id @default(cuid())
+  personnel      Personnel           @relation(fields: [personnelId], references: [id], onDelete: Cascade)
+  personnelId    String
+  /// Kiracı yalıtımı: her sorgu organizationId ile filtrelenir
+  organizationId String
+  /// Soru etiketindeki eğitim adı (`egitim:<ad>`)
+  name           String
+  status         TrainingTrackStatus
+  trainer        String?
+  plannedAt      DateTime?           @db.Date
+  completedAt    DateTime?           @db.Date
+  note           String?
+  updatedById    String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@unique([personnelId, name])
+  @@index([organizationId])
 }

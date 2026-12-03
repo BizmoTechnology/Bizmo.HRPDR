@@ -44,6 +44,7 @@ import {
 } from "@/hooks/use-personnel-history";
 import { PersonnelHistoryTab } from "@/components/personnel/PersonnelHistoryTab";
 import { PersonnelAnalysisTab } from "@/components/personnel/PersonnelAnalysisTab";
+import { TrainingTab } from "@/components/personnel/TrainingTab";
 import { CareerTab } from "@/components/personnel/CareerTab";
 import {
   ArchiveDialog,
@@ -62,11 +63,12 @@ const STATUS_MAP: Record<string, { label: string; tone: string }> = {
 /** Açık (henüz kapanmamış) HR/PDR oturumları: işten çıkarınca süresi dolmuş sayılır */
 const OPEN_SESSION_STATUSES = new Set(["NOT_STARTED", "IN_PROGRESS", "PAUSED"]);
 
-type TabKey = "genel" | "gecmis" | "analiz" | "kariyer";
+type TabKey = "genel" | "gecmis" | "analiz" | "egitim" | "kariyer";
 const TABS: { key: TabKey; label: string }[] = [
   { key: "genel", label: "Genel" },
   { key: "gecmis", label: "Geçmiş" },
   { key: "analiz", label: "Analiz" },
+  { key: "egitim", label: "Eğitim" },
   { key: "kariyer", label: "Kariyer" },
 ];
 const isTabKey = (v: string | null): v is TabKey => TABS.some((t) => t.key === v);
@@ -174,6 +176,7 @@ export default function PersonnelDetailPage() {
     genel: null,
     gecmis: null,
     analiz: null,
+    egitim: null,
     kariyer: null,
   });
 
@@ -544,6 +547,16 @@ export default function PersonnelDetailPage() {
               {history && <PersonnelAnalysisTab history={history} />}
             </HistoryLoader>
           )}
+        </div>
+
+        <div
+          role="tabpanel"
+          id="panel-egitim"
+          aria-labelledby="tab-egitim"
+          hidden={tab !== "egitim"}
+          tabIndex={0}
+        >
+          {tab === "egitim" && <TrainingTab personnelId={id} readOnly={person.readOnly} />}
         </div>
 
         <div

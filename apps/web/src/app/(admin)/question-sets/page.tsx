@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Plus, Search, FileQuestion, Star } from "lucide-react";
+import { ClipboardCheck, Plus, Search, FileQuestion, Star } from "lucide-react";
+import { Tour } from "@ph/ui";
 import { cn } from "@/lib/utils";
 import { useQuestionSetList } from "@/hooks/use-api";
+import { usePermissions } from "@/lib/roles";
 import { dimensionColor } from "@/lib/dimension-colors";
 import { DIMENSION_SHORT_LABELS } from "@ph/shared";
 
@@ -59,6 +62,8 @@ export default function QuestionSetsPage() {
     search: search || undefined,
   });
   const questionSets = data ?? [];
+  const { canManage } = usePermissions();
+  const firstForm = questionSets.find((s) => s.isManagerForm)?.id;
 
   return (
     <div className="space-y-6 w-full">
@@ -76,6 +81,23 @@ export default function QuestionSetsPage() {
           </p>
         </div>
         <div className="bz-page-header__actions">
+          {canManage && firstForm && (
+            <Tour
+              id="yonetici-formlari-1"
+              steps={[
+                {
+                  target: "[data-tour=manager-form]",
+                  title: "Yönetici formları",
+                  text: "“Yönetici formu” yazan setleri personel değil, personelin yöneticisi doldurur. CNC yetkinlik ile etik ve disiplin formları hazır gelir.",
+                },
+                {
+                  target: "[data-tour=manager-form-start]",
+                  title: "Formla değerlendirme başlatın",
+                  text: "Bu düğme formu seçili getirir. Sonraki ekranda kişileri ekleyip dönemi başlatırsınız; tur orada devam eder.",
+                },
+              ]}
+            />
+          )}
           <button
             type="button"
             onClick={() => router.push("/question-sets/new")}
@@ -174,6 +196,24 @@ export default function QuestionSetsPage() {
                 >
                   <td className="min-w-[10rem] whitespace-normal py-2.5 font-semibold text-foreground">
                     {qs.name}
+                    {qs.isManagerForm && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <span className="bz-chip bz-chip--sm" data-tour={qs.id === firstForm ? "manager-form" : undefined}>
+                          Yönetici formu
+                        </span>
+                        {canManage && (
+                          <Link
+                            href={`/performance/cycles/new?set=${qs.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="bz-btn bz-btn--soft bz-btn--sm"
+                            data-tour={qs.id === firstForm ? "manager-form-start" : undefined}
+                          >
+                            <ClipboardCheck />
+                            Değerlendirme başlat
+                          </Link>
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td className="hidden md:table-cell">
                     {qs.description ? (

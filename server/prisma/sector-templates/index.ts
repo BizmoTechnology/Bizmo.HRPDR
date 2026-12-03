@@ -11,7 +11,9 @@ import {
   type SectorTemplate,
   type TemplateQuestion,
 } from "./types.js";
+import { MANAGER_FORM_TEMPLATES } from "./yonetici-formlari.js";
 
+export { MANAGER_FORM_TEMPLATES };
 export type { SectorTemplate, TemplateQuestion } from "./types.js";
 
 export const SECTOR_TEMPLATES: SectorTemplate[] = [

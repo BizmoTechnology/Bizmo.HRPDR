@@ -4,8 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { AlertCircle, Plus, Radar } from "lucide-react";
-import { useReviewCycles, type ReviewCycleStatus } from "@/hooks/use-reviews";
+import { AlertCircle, FlaskConical, Loader2, Plus, Radar, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Dialog } from "@/components/performance/Dialog";
+import { apiErrorMessage } from "@/lib/api";
+import { useReviewCycles, useReviewSamples, useToggleReviewSamples, type ReviewCycleStatus } from "@/hooks/use-reviews";
 import { usePermissions } from "@/lib/roles";
 import { CycleStatusBadge, FREQUENCY_LABEL, formatDate, percent } from "@/components/performance/shared";
 
@@ -39,6 +42,7 @@ export default function ReviewCyclesPage() {
         </div>
         {canManage && (
           <div className="bz-page-header__actions">
+            <SampleData />
             <Link href="/performance/cycles/new" className="bz-btn bz-btn--primary">
               <Plus />
               Yeni dönem
@@ -162,5 +166,60 @@ export default function ReviewCyclesPage() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Deneme için iki örnek değerlendirme yükler ya da kaldırır */
+function SampleData() {
+  const { data } = useReviewSamples(true);
+  const toggle = useToggleReviewSamples();
+  const [open, setOpen] = useState(false);
+  if (!data) return null;
+  const loaded = data.loaded;
+
+  async function submit() {
+    try {
+      await toggle.mutateAsync(!loaded);
+      toast.success(loaded ? "Örnekler silindi" : "2 örnek değerlendirme yüklendi");
+      setOpen(false);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, loaded ? "Örnekler silinemedi" : "Örnekler yüklenemedi"));
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="bz-btn bz-btn--ghost" onClick={() => setOpen(true)}>
+        {loaded ? <Trash2 /> : <FlaskConical />}
+        {loaded ? "Örnekleri sil" : "Örnek yükle"}
+      </button>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={loaded ? "Örnekleri sil" : "2 örnek değerlendirme yükle"}
+        footer={
+          <>
+            <button type="button" className="bz-btn" onClick={() => setOpen(false)}>
+              Vazgeç
+            </button>
+            <button
+              type="button"
+              className={`bz-btn ${loaded ? "bz-btn--danger" : "bz-btn--primary"}`}
+              disabled={toggle.isPending}
+              onClick={() => void submit()}
+            >
+              {toggle.isPending && <Loader2 className="animate-spin" />}
+              {loaded ? "Sil" : "Yükle"}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-fg2">
+          {loaded
+            ? "İki örnek değerlendirme ile Örnek Operatör ve Örnek Yönetici kayıtları kalıcı olarak silinir. Diğer kayıtlar değişmez."
+            : "CNC yetkinlik ve etik formlarıyla doldurulmuş iki değerlendirme eklenir. Örnek Operatör ve Örnek Yönetici adlı iki kişi personel listesine girer. İstediğiniz zaman silebilirsiniz."}
+        </p>
+      </Dialog>
+    </>
   );
 }

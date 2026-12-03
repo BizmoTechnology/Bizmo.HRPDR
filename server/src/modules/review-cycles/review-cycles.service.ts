@@ -1,8 +1,13 @@
 import type { FastifyBaseLogger } from "fastify";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import { HttpError } from "../../lib/http-error.js";
 import { isMailerConfigured, sendMail } from "../../lib/mailer.js";
-import type { ReviewRelationKey } from "../../services/review-results.service.js";
+import {
+  getSubjectResults,
+  toResultSummary,
+  type ReviewRelationKey,
+} from "../../services/review-results.service.js";
 
 /** Değerlendirici önerisinde eş düzey sayısı üst sınırı */
 const MAX_SUGGESTED_PEERS = 8;
@@ -243,5 +248,20 @@ export async function assertNoManagerCycle(
     if (guard.has(cur)) break;
     guard.add(cur);
     cur = parent.get(cur);
+  }
+}
+
+/** Kapanıştaki anonim özeti saklar (diğer modüller geçmiş/trend için okur) */
+export async function freezeCycleResults(organizationId: string, cycleId: string): Promise<void> {
+  const subjects = await prisma.reviewSubject.findMany({
+    where: { cycleId, cycle: { organizationId } },
+    select: { id: true },
+  });
+  for (const s of subjects) {
+    const results = await getSubjectResults(s.id, { viewer: { kind: "admin", organizationId, role: "ADMIN" } });
+    await prisma.reviewSubject.update({
+      where: { id: s.id },
+      data: { resultJson: toResultSummary(results) as unknown as Prisma.InputJsonValue, status: "CLOSED" },
+    });
   }
 }

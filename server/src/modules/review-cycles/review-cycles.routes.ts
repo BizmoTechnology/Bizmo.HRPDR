@@ -18,14 +18,15 @@ import {
   isScoredQuestion,
   readRaterWeights,
   REVIEW_RELATIONS,
-  toResultSummary,
 } from "../../services/review-results.service.js";
 import {
   deliverToRaters,
+  freezeCycleResults,
   suggestRaters,
   validateAssignmentPlan,
   type SubjectSuggestion,
 } from "./review-cycles.service.js";
+import { areSamplesLoaded, loadSamples, removeSamples } from "./review-samples.service.js";
 
 /** Anonimlik eşiğinin alt sınırı: daha azı grup ortalamasını kişiye indirger */
 const MIN_ANONYMITY = 3;
@@ -160,6 +161,19 @@ export const reviewCycleRoutes: FastifyPluginAsync = async (fastify) => {
         };
       }),
     });
+  });
+
+  // ── /samples — İsteğe bağlı örnek veri (durum, yükle, sil) ──
+  fastify.get("/samples", async (request, reply) => {
+    return reply.send({ data: { loaded: await areSamplesLoaded(request.user.orgId!) } });
+  });
+  fastify.post("/samples", async (request, reply) => {
+    await loadSamples(request.user.orgId!, request.user.sub);
+    return reply.status(201).send({ data: { loaded: true } });
+  });
+  fastify.delete("/samples", async (request, reply) => {
+    await removeSamples(request.user.orgId!);
+    return reply.send({ data: { loaded: false } });
   });
 
   // ── POST /suggest-raters — Org şemasından öneri (kaydetmez) ──
@@ -491,23 +505,7 @@ export const reviewCycleRoutes: FastifyPluginAsync = async (fastify) => {
     });
     if (res.count === 0) throw new HttpError("Dönem zaten kapatılmış", 409, "CONFLICT");
 
-    // Kapanıştaki anonim özet (diğer modüller geçmiş/trend için okur)
-    const subjects = await prisma.reviewSubject.findMany({
-      where: { cycleId: cycle.id },
-      select: { id: true },
-    });
-    for (const s of subjects) {
-      const results = await getSubjectResults(s.id, {
-        viewer: { kind: "admin", organizationId: orgId, role: "ADMIN" },
-      });
-      await prisma.reviewSubject.update({
-        where: { id: s.id },
-        data: {
-          resultJson: toResultSummary(results) as unknown as Prisma.InputJsonValue,
-          status: "CLOSED",
-        },
-      });
-    }
+    await freezeCycleResults(orgId, cycle.id);
 
     return reply.send({ data: { id: cycle.id, status: "CLOSED", closedAt: now } });
   });

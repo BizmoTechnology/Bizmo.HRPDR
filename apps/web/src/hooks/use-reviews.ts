@@ -301,6 +301,25 @@ function useInvalidateCycles() {
   return () => qc.invalidateQueries({ queryKey: ["review-cycles"] });
 }
 
+/** İsteğe bağlı örnek veri: iki tamamlanmış değerlendirme */
+export function useReviewSamples(enabled: boolean) {
+  return useQuery({
+    queryKey: ["review-cycles", "samples"],
+    queryFn: () => api.get<{ data: { loaded: boolean } }>("/api/review-cycles/samples").then((r) => r.data.data),
+    enabled,
+  });
+}
+
+export function useToggleReviewSamples() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (load: boolean) =>
+      load ? api.post("/api/review-cycles/samples", {}) : api.delete("/api/review-cycles/samples"),
+    // Örnekler personel ve org şeması listelerini de değiştirir
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
 export function useCreateReviewCycle() {
   const invalidate = useInvalidateCycles();
   return useMutation({

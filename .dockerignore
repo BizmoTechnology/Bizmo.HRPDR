@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+server/dist
+packages/shared/dist
+**/.env
+**/.env.*
+!.env.example
+**/*.log
+.git
+.claude
+uploads
+reports

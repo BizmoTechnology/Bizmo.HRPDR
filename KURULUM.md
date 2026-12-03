@@ -119,6 +119,25 @@ npm run dev
 
 > `npm install` ve `npm run dev` paylaşılan `@ph/shared` paketini otomatik derler.
 
+## Docker imajı (sunucu kurulumu)
+
+Kökteki `Dockerfile` API, yönetim paneli ve portalı tek imajda derler; hangi süreç çalışacağını komut seçer:
+
+```bash
+docker build -t bizmo/atlas \
+  --build-arg NEXT_PUBLIC_API_URL=https://atlas.example.com \
+  --build-arg NEXT_PUBLIC_PORTAL_URL=https://atlas-portal.example.com .
+```
+
+- API (varsayılan komut): `prisma migrate deploy` ardından `node dist/index.js` (3001). Sağlık: `/health`, `/health/ready`.
+- Panel: `npm run start -w web` (3000) · Portal: `npm run start -w portal` (3002).
+- `NEXT_PUBLIC_*` derlemede koda gömülür: adres değişirse imaj yeniden derlenir. Panel ve API tek alan adında
+  çalışacaksa ters vekil `/api/` ve `/scim/` yollarını API'ye, gerisini panele yönlendirir.
+- Sunucu ayarları (`DATABASE_URL`, `JWT_*`, `ENCRYPTION_KEY`, `AUTH_MODE`, `BIZMO_ID_*`…) çalışma anında ortamdan
+  verilir (`.env.example`). Redis şu an kullanılmıyor.
+- Örnek veri: `docker run --rm -e DATABASE_URL=… -w /app/server --entrypoint tsx bizmo/atlas prisma/seed.ts`
+  (parolaları depoda açıktır; internete açık kurulumda değiştirin).
+
 ## Sorun Giderme: "Bağlanamıyorum"
 
 | Belirti | Neden / Çözüm |

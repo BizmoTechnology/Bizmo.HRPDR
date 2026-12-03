@@ -7,6 +7,8 @@
 # NEXT_PUBLIC_* değerleri Next.js derlemesinde istemci koduna gömülür; bu yüzden ortam değişkeni değil, derleme argümanıdır:
 #   NEXT_PUBLIC_API_URL     API'nin tarayıcıdan görünen kökü (ör. https://atlas.bizmo.dev; /api ve /scim ters vekille API'ye)
 #   NEXT_PUBLIC_PORTAL_URL  giriş ekranındaki "Personel portalı" bağlantısı
+#   OS_ORIGINS              panelin gömülebileceği Bizmo.OS çatı kökenleri (docs/BIZMO_OS.md); başlıklar derlemede yazılır,
+#                           boşsa panel hiçbir çerçevede açılmaz. Çalışma anında da aynı değer verilmeli (next start yapılandırmayı okur).
 # Sunucu ayarları (DATABASE_URL, JWT_*, ENCRYPTION_KEY, AUTH_MODE, BIZMO_ID_*…) çalışma anında ortamdan okunur: .env.example.
 # Örnek veri aynı imajla yüklenebilir: cd server && tsx prisma/seed.ts (geliştirme bağımlılıkları imajda kalır; PATH'te).
 
@@ -27,6 +29,7 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_PORTAL_URL
+ARG OS_ORIGINS
 RUN test -n "$NEXT_PUBLIC_API_URL" || { echo "NEXT_PUBLIC_API_URL derleme argümanı gerekli"; exit 1; }
 RUN npm run prisma:generate -w server \
   && npm run build \

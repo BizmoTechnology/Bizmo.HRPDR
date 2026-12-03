@@ -16,9 +16,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 npm_config_update_notifier=false
-# Önce bağımlılıklar (kaynak değişince yeniden kurulmasın). packages/ tümüyle: @bizmo/theme "file:" bağımlılığı ve
+# Önce bağımlılıklar (kaynak değişince yeniden kurulmasın). packages/ tümüyle ve tsconfig.base.json: @bizmo/theme "file:" bağımlılığı ve
 # kök postinstall'un derlediği @ph/shared kaynakları kurulumda gerekir.
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/web/package.json apps/web/
 COPY apps/portal/package.json apps/portal/
 COPY server/package.json server/

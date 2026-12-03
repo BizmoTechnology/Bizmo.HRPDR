@@ -1,0 +1,94 @@
+# Bizmo.Atlas — üretim (10.0.0.30)
+
+Bizmo Cloud sunucusunda (10.0.0.30) Docker yığını. Diğer Bizmo uygulamaları gibi dış trafik Bizmo Cloud nginx'inden
+(`bizmo-cloud-app`, `bizmo-cloud-network`) gelir; konteyner portları yalnız `127.0.0.1`'e açıktır.
+
+| | Değer |
+|---|---|
+| Yönetim paneli + API | `https://atlas.bizmo.work` (`/` → web, `/api/` `/scim/` `/health` → API) |
+| Personel portalı | `https://atlas-portal.bizmo.work` |
+| Erişim | Yalnız iç ağ (nginx 8443). İnternete (8444) açık değil. |
+| Port bloğu | 8780–8789: web 8780, API 8781, portal 8782, PostgreSQL 8785 |
+| Konteynerler | `bizmo_atlas_{postgres,api,web,portal}` (compose projesi `bizmo-atlas`) |
+| Ağ adları (bizmo-cloud-network) | `bizmo-atlas-api`, `bizmo-atlas-web`, `bizmo-atlas-portal` |
+| Veri | Birim `bizmo_atlas_postgres_data` (sunucu dosya yazmaz; raporlar istekte üretilir) |
+| Sırlar | `~/bizmo-atlas-secrets/.env.prod` (600) — örnek: `env.prod.example` |
+| İmaj | `bizmo-atlas:prod`, her derlemede ayrıca `bizmo-atlas:<git sha>` (geri dönüş) |
+| Kimlik | `AUTH_MODE=hybrid`, `BIZMO_ID_ISSUER=https://id.bizmo.work/realms/bizmo`, `BIZMO_ID_CLIENT_ID=bizmo-atlas` |
+| Çerçeve | Derlemede `OS_ORIGINS=https://os.bizmo.works,https://os.bizmo.work` → `frame-ancestors 'self' https://os.bizmo.works https://os.bizmo.work` |
+
+## İlk kurulum
+
+1. **Sırlar** (değerler yazdırılmaz; tekrar çalıştırmak güvenlidir):
+   ```bash
+   infra/prod/init-secrets.sh <ilk-yönetici-e-postası>
+   ```
+2. **Yayın** (derleme, yığın, göçler, ilk yönetici, duman testi):
+   ```bash
+   infra/prod/deploy.sh
+   ```
+   İlk yönetici (`SUPER_ADMIN`, kurum slug'ı `default`) yalnız veritabanında hiç kullanıcı yokken
+   `bootstrap-admin.mjs` ile açılır; parolası `ATLAS_ADMIN_PASSWORD`. **Örnek veri (`prisma/seed.ts`) üretimde
+   çalıştırılmaz**: parolaları depoda açıktır ve sentetik personel/değerlendirme içerir.
+3. **nginx**: `nginx-atlas.conf` bloğu `bizmo-cloud-hub/docker/nginx/frontend-ssl.conf`'a eklenir (dosya başındaki
+   açıklama: 8008 yönlendirme ve 8444 ofis içi geri dönüş listelerine iki ad). Sonra:
+   ```bash
+   docker exec bizmo-cloud-app nginx -t && docker exec bizmo-cloud-app nginx -s reload
+   ```
+4. **Sertifika**: `bizmo-work` sertifikası wildcard değildir; iki ad eklenir (`--expand`, liste **eksiksiz** olmalı;
+   önce `certificates --cert-name bizmo-work` ile bugünkü listeyi doğrulayın):
+   ```bash
+   docker run --rm -v docker_certbot-certs:/etc/letsencrypt -v ~/letsencrypt/work:/var/lib/letsencrypt \
+     -v ~/letsencrypt/logs:/var/log/letsencrypt -v ~/.secrets/cloudflare.ini:/cf.ini:ro certbot/dns-cloudflare certonly \
+     --dns-cloudflare --dns-cloudflare-credentials /cf.ini --cert-name bizmo-work --expand --non-interactive \
+     -d cloud.bizmo.work -d helpdesk.bizmo.work -d id.bizmo.work -d loop.bizmo.work -d os.bizmo.work -d os.bizmo.works \
+     -d report.bizmo.work -d sites.bizmo.work -d time.bizmo.work -d todo.bizmo.work \
+     -d atlas.bizmo.work -d atlas-portal.bizmo.work
+   docker exec bizmo-cloud-app nginx -s reload
+   ```
+   `~/letsencrypt/renew.sh` sonraki yenilemelerde listeyi korur.
+5. **İç DNS** (10.0.0.1): `atlas.bizmo.work` ve `atlas-portal.bizmo.work` → A `10.0.0.30`. Kayıt gelene kadar
+   `smoke.sh` `curl --resolve` ile doğrular.
+
+## Güncelleme ve geri dönüş
+
+```bash
+git pull && infra/prod/deploy.sh                          # yeni sürüm (göçler API açılışında)
+infra/prod/deploy.sh --no-build                           # yalnız sır/ayar değişikliği
+ATLAS_IMAGE_TAG=<eski-sha> infra/prod/deploy.sh --no-build # önceki imaja dönüş (göçler geri alınmaz)
+infra/prod/smoke.sh                                       # duman testi
+```
+
+`NEXT_PUBLIC_*` ve `OS_ORIGINS` derlemede gömülür (`compose.yml` → `build.args`); adres değişirse yeniden derleyin.
+
+## Bizmo.ID
+
+Üretimde `bizmo-atlas` istemcisi Bizmo.ID paneline kaydedilene kadar giriş ekranı **"Bizmo.ID bağlı değil"** der,
+yerel e-posta/şifre girişi açık kalır. Kayıt (`docs/BIZMO_ID.md` "Bizmo.ID paneline kayıt", erişim kapalı: `access`
+rolü kimseye verilmez) yapılınca panelde **Sırları göster** ile alınan değerler doğrudan `.env.prod`'a yazılır:
+`BIZMO_ID_CLIENT_SECRET`, `BIZMO_ID_WEBHOOK_SECRET` (ve SCIM açılacaksa `BIZMO_ID_SCIM_TOKEN`), ardından
+`infra/prod/deploy.sh --no-build`.
+
+| Alan | Değer |
+|---|---|
+| Uygulama adresi | `https://atlas.bizmo.work` |
+| Callback | `https://atlas.bizmo.work/api/auth/bizmo-id/callback` |
+| Back-channel logout | `https://atlas.bizmo.work/api/auth/bizmo-id/backchannel-logout` |
+| Webhook | `https://atlas.bizmo.work/api/auth/bizmo-id/webhook` (iç DNS kaydından sonra) |
+| SCIM | `https://atlas.bizmo.work/scim/v2` |
+
+Webhook, back-channel logout ve SCIM nginx'te yalnız iç ağdan (10/8, 172.16/12, 192.168/16) açıktır.
+
+## Bizmo.OS
+
+Katalogda `atlas` hazır (erişim rolü `bizmo-atlas:access`). Çatı `os.bizmo.works` Atlas'tan farklı site olduğu için
+çerçevede Atlas oturumu tutmaz (`docs/BIZMO_OS.md`); çatı `os.bizmo.work`'e taşınana kadar Bizmo.OS'ta
+`APP_TIER_ATLAS=link` önerilir (Bizmo.OS tarafında, ayrı karar).
+
+## Yedek
+
+PostgreSQL birimi `bizmo_atlas_postgres_data`. Elle döküm:
+```bash
+docker exec bizmo_atlas_postgres pg_dump -U bizmo_atlas -Fc bizmo_atlas > atlas-$(date +%F).dump
+```
+`ENCRYPTION_KEY` değişirse şifreli alanlar (AI anahtarları, 2FA sırları) çözülemez: sır dosyasını da yedekleyin.

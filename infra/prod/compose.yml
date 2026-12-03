@@ -1,0 +1,181 @@
+# ─────────────────────────────────────────────────────────────
+# Bizmo.Atlas üretim yığını (10.0.0.30, Bizmo Cloud sunucusu). Kurulum ve işletim: infra/prod/README.md
+# Tek imaj (kök Dockerfile): api, web (yönetim paneli) ve portal aynı imajı farklı komutla çalıştırır.
+# Port bloğu 8780–8789; makineye yalnız 127.0.0.1 üzerinden açılır:
+#   8780 → web (3000) · 8781 → api (3001) · 8782 → portal (3002) · 8785 → PostgreSQL
+# Dış trafik Bizmo Cloud nginx'inden gelir (bizmo-cloud-network; infra/prod/nginx-atlas.conf):
+#   https://atlas.bizmo.work         / → web, /api/ /scim/ /health → api (tek köken: APP_URL = API_PUBLIC_URL)
+#   https://atlas-portal.bizmo.work  personel portalı
+# Sırlar ~/bizmo-atlas-secrets/.env.prod (init-secrets.sh üretir, chmod 600); yalnız aşağıda adı geçenler konteynere girer.
+# Doğrudan çalıştırmak yerine infra/prod/deploy.sh kullanın (derleme argümanları, sağlık, ilk yönetici, duman testi).
+# ─────────────────────────────────────────────────────────────
+name: bizmo-atlas
+
+x-base: &base
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  postgres:
+    <<: *base
+    image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+    container_name: bizmo_atlas_postgres
+    environment:
+      POSTGRES_DB: bizmo_atlas
+      POSTGRES_USER: bizmo_atlas
+      POSTGRES_PASSWORD: ${ATLAS_DB_PASSWORD:?ATLAS_DB_PASSWORD tanımlı değil}
+      TZ: Europe/Istanbul
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:8785:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bizmo_atlas -d bizmo_atlas"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 512m
+    networks: [internal]
+
+  api:
+    <<: *base
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://atlas.bizmo.work
+        NEXT_PUBLIC_PORTAL_URL: https://atlas-portal.bizmo.work
+        # Panel Bizmo.OS çatısında çerçeveyle açılır; frame-ancestors derlemede yazılır (docs/BIZMO_OS.md)
+        OS_ORIGINS: https://os.bizmo.works,https://os.bizmo.work
+    image: bizmo-atlas:${ATLAS_IMAGE_TAG:-prod}
+    container_name: bizmo_atlas_api
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      TZ: Europe/Istanbul
+      DATABASE_URL: postgresql://bizmo_atlas:${ATLAS_DB_PASSWORD}@bizmo_atlas_postgres:5432/bizmo_atlas
+      NODE_EXTRA_CA_CERTS: /etc/bizmo/bizmo-internal-ca.crt
+      APP_URL: https://atlas.bizmo.work
+      PORTAL_URL: https://atlas-portal.bizmo.work
+      API_PUBLIC_URL: https://atlas.bizmo.work
+      CORS_ORIGINS: https://atlas.bizmo.work,https://atlas-portal.bizmo.work
+      # İstek Bizmo Cloud nginx'inden (bizmo-cloud-network) gelir; X-Forwarded-For yalnız Docker ağlarından güvenilir
+      TRUST_PROXY: 172.16.0.0/12
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET tanımlı değil}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET tanımlı değil}
+      JWT_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 30d
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY tanımlı değil}
+      # Kimlik: Bizmo.ID + yerel giriş. Sırlar boşken giriş ekranı "Bizmo.ID bağlı değil" der, yerel giriş açık kalır.
+      AUTH_MODE: hybrid
+      BIZMO_ID_ISSUER: https://id.bizmo.work/realms/bizmo
+      BIZMO_ID_CLIENT_ID: bizmo-atlas
+      BIZMO_ID_CLIENT_SECRET: ${BIZMO_ID_CLIENT_SECRET:-}
+      BIZMO_ID_WEBHOOK_SECRET: ${BIZMO_ID_WEBHOOK_SECRET:-}
+      BIZMO_ID_SCIM_TOKEN: ${BIZMO_ID_SCIM_TOKEN:-}
+      BIZMO_ID_ORG_SLUG: default
+      BIZMO_ID_PORTAL: "false"
+      # İsteğe bağlı dış servisler: boşsa özellik kapalı görünür (ekranlar "bağlı değil" der)
+      HELPDESK_URL: ${HELPDESK_URL:-}
+      HELPDESK_KEY: ${HELPDESK_KEY:-}
+      HELPDESK_PUBLIC_URL: ${HELPDESK_PUBLIC_URL:-}
+      HELPDESK_ENVIRONMENT: prod
+      APP_VERSION: ${ATLAS_APP_VERSION:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY:-}
+      ABACUS_API_KEY: ${ABACUS_API_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      ILETIMERKEZI_API_KEY: ${ILETIMERKEZI_API_KEY:-}
+      ILETIMERKEZI_API_HASH: ${ILETIMERKEZI_API_HASH:-}
+      ILETIMERKEZI_SENDER: ${ILETIMERKEZI_SENDER:-}
+      ENABLE_API_DOCS: "false"
+    volumes:
+      - ${ATLAS_INTERNAL_CA:-../../../bizmo.identity/infra/nginx/bizmo-internal-ca.crt}:/etc/bizmo/bizmo-internal-ca.crt:ro
+    ports:
+      - "127.0.0.1:8781:3001"
+    # Bizmo.ID adı makinenin nginx'ine çözülür (Todo ile aynı yöntem)
+    extra_hosts:
+      - "id.bizmo.work:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3001/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    mem_limit: 768m
+    networks:
+      internal: {}
+      bizmo-cloud-network:
+        # Keycloak alt çizgili host adlarını URL'de kabul etmez; nginx bu adla bağlanır
+        aliases: [bizmo-atlas-api]
+
+  web:
+    <<: *base
+    image: bizmo-atlas:${ATLAS_IMAGE_TAG:-prod}
+    pull_policy: never
+    container_name: bizmo_atlas_web
+    command: ["npm", "run", "start", "-w", "web"]
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      TZ: Europe/Istanbul
+      HOSTNAME: 0.0.0.0
+      # next start yapılandırmayı yeniden okur: derlemedeki değerle aynı olmalı
+      OS_ORIGINS: https://os.bizmo.works,https://os.bizmo.work
+    ports:
+      - "127.0.0.1:8780:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/login',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    mem_limit: 512m
+    networks:
+      bizmo-cloud-network:
+        aliases: [bizmo-atlas-web]
+
+  portal:
+    <<: *base
+    image: bizmo-atlas:${ATLAS_IMAGE_TAG:-prod}
+    pull_policy: never
+    container_name: bizmo_atlas_portal
+    command: ["npm", "run", "start", "-w", "portal"]
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      TZ: Europe/Istanbul
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "127.0.0.1:8782:3002"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3002/',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    mem_limit: 384m
+    networks:
+      bizmo-cloud-network:
+        aliases: [bizmo-atlas-portal]
+
+volumes:
+  postgres_data:
+    name: bizmo_atlas_postgres_data
+
+networks:
+  internal:
+    name: bizmo_atlas_internal
+  bizmo-cloud-network:
+    external: true

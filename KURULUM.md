@@ -137,6 +137,8 @@ docker build -t bizmo/atlas \
   verilir (`.env.example`). Redis şu an kullanılmıyor.
 - Örnek veri: `docker run --rm -e DATABASE_URL=… -w /app/server --entrypoint tsx bizmo/atlas prisma/seed.ts`
   (parolaları depoda açıktır; internete açık kurulumda değiştirin).
+- Üretim (`https://atlas.bizmo.work`, 10.0.0.30): [infra/prod/README.md](infra/prod/README.md) — compose, sırlar,
+  `deploy.sh`, nginx bloğu, ilk yönetici (örnek veri üretimde yüklenmez).
 
 ## Sorun Giderme: "Bağlanamıyorum"
 

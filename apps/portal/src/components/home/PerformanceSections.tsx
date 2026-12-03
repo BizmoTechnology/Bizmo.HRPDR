@@ -151,6 +151,12 @@ export function ReviewResultsSection({ results }: { results: PortalReviewResult[
                   )}
               </ul>
 
+              {r.outcomes.map((o, i) => (
+                <p key={i} className="mt-3 text-[13px] text-fg2">
+                  {o.questionText}: <b className="text-foreground">{o.answer}</b>
+                </p>
+              ))}
+
               {(r.strengths.length > 0 || r.developmentAreas.length > 0) && (
                 <dl className="mt-4 grid gap-3 text-[13px] sm:grid-cols-2">
                   {r.strengths.length > 0 && (

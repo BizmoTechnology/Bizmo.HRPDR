@@ -787,6 +787,8 @@ export interface QuestionSetRow {
   itemCount?: number;
   /** "360" etiketli (başkası hakkında yazılmış) soru sayısı */
   form360Count?: number;
+  /** Yalnız yöneticinin doldurduğu form (ör. CNC yetkinlik, etik ve disiplin) */
+  isManagerForm?: boolean;
   weightLogical?: number;
   weightLeadership?: number;
   weightSocial?: number;

@@ -20,7 +20,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { GlassCard } from "@ph/ui";
+import { GlassCard, Tour } from "@ph/ui";
 import { apiErrorMessage } from "@/lib/api";
 import { usePermissions } from "@/lib/roles";
 import { useChartTheme } from "@/lib/chart-theme";
@@ -34,6 +34,7 @@ import {
   type ReviewRelation,
   type SubjectResults,
 } from "@/hooks/use-reviews";
+import { TRAINING_NEED } from "@/hooks/use-trainings";
 import { Dialog } from "@/components/performance/Dialog";
 import { formatDate, formatScore } from "@/components/performance/shared";
 
@@ -217,12 +218,16 @@ function Report({
   confirm: React.ReactNode;
 }) {
   const { series: palette, grid, muted, text2, fontFamily, mode } = useChartTheme();
-  const [showTable, setShowTable] = useState(false);
+  const [tableChosen, setShowTable] = useState(false);
 
   const dims = useMemo(
     () => DIMENSION_ORDER.map((d) => data.dimensions.find((x) => x.dimension === d)).filter(Boolean) as SubjectResults["dimensions"],
     [data],
   );
+
+  // Radar en az üç eksenle anlamlıdır (ör. yalnız alan uyumu ölçen form tabloda gösterilir)
+  const radarPossible = dims.length >= 3;
+  const showTable = tableChosen || !radarPossible;
 
   const radar = useMemo(() => {
     const series: { name: string; data: number[] }[] = [];
@@ -306,6 +311,33 @@ function Report({
             {data.cycle.status !== "CLOSED" ? " · anlık sonuç" : ""}
           </p>
         </div>
+        {data.outcomes.length > 0 && (
+          <Tour
+            id="yonetici-formu-raporu-1"
+            className="self-start"
+            steps={[
+              {
+                target: "[aria-labelledby=outcomes-title]",
+                title: "Yöneticinin kararı",
+                text: "Formun sonundaki karar: Yetkin, Gelişim gerekli ya da Tekrar değerlendirme.",
+              },
+              ...(data.trainings.length > 0
+                ? [
+                    {
+                      target: "[aria-labelledby=trainings-title]",
+                      title: "Eğitim ihtiyacı",
+                      text: "Kısmen ve NOK cevaplardan kendiliğinden çıkar. Eğitmen ve tarihleri personelin “Eğitim” sekmesinde takip edersiniz.",
+                    },
+                  ]
+                : []),
+              {
+                target: "#items-title",
+                title: "Madde madde cevaplar",
+                text: "Yöneticinin her maddeye verdiği cevap burada; yazdığı açıklamalar altta “Yorumlar” bölümünde.",
+              },
+            ]}
+          />
+        )}
         {canManage && (
           <div className="bz-page-header__actions">
             {s.status === "RELEASED" ? (
@@ -364,6 +396,26 @@ function Report({
         </div>
       </div>
 
+      {/* Formun karar soruları (ör. Yetkin / Gelişim gerekli) */}
+      {data.outcomes.length > 0 && (
+        <section className="bz-card mb-4 p-4" aria-labelledby="outcomes-title">
+          <h2 id="outcomes-title" className="mb-2 text-[15px] font-bold text-foreground">
+            Değerlendirme kararı
+          </h2>
+          <ul className="space-y-1.5">
+            {data.outcomes.map((o) => (
+              <li key={`${o.questionId}-${o.relation}-${o.raterName}`} className="flex flex-wrap items-center gap-2 text-[13px]">
+                <span className="text-fg2">{o.questionText}:</span>
+                <b className="text-foreground">{o.answer}</b>
+                <span className="text-xs text-fg3">
+                  {o.raterName} · {RELATION_LABEL[o.relation]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Gruplar */}
       <section aria-labelledby="groups-title" className="mb-4">
         <h2 id="groups-title" className="sr-only">
@@ -407,9 +459,11 @@ function Report({
         <GlassCard hover={false} className="min-w-0">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="text-[15px] font-bold text-foreground">Yetkinlik radarı</h2>
-            <button type="button" className="bz-btn bz-btn--ghost bz-btn--sm" onClick={() => setShowTable((v) => !v)} aria-pressed={showTable}>
-              {showTable ? "Grafik" : "Tablo görünümü"}
-            </button>
+            {radarPossible && (
+              <button type="button" className="bz-btn bz-btn--ghost bz-btn--sm" onClick={() => setShowTable((v) => !v)} aria-pressed={showTable}>
+                {showTable ? "Grafik" : "Tablo görünümü"}
+              </button>
+            )}
           </div>
           {dims.length === 0 ? (
             <div className="bz-empty py-10">
@@ -494,6 +548,49 @@ function Report({
         </section>
       </div>
 
+      {/* Eğitim ihtiyacı */}
+      {data.trainings.length > 0 && (
+        <section className="bz-card mb-4 min-w-0 p-4" aria-labelledby="trainings-title">
+          <h2 id="trainings-title" className="mb-1 text-[15px] font-bold text-foreground">
+            Eğitim ihtiyacı
+          </h2>
+          <p className="mb-3 text-xs text-fg3">
+            Bu formdaki sonuçlardan çıkar: NOK varsa eğitim zorunlu, yalnız Kısmen varsa eğitim planlanır.{" "}
+            <Link href={`/personnel/${s.personnelId}?tab=egitim`} className="bz-link">
+              Eğitimi takip edin
+            </Link>
+          </p>
+          <div className="bz-table-wrap">
+            <table className="bz-table">
+              <thead>
+                <tr>
+                  <th scope="col">Eğitim</th>
+                  <th scope="col" className="is-num">OK</th>
+                  <th scope="col" className="is-num">Kısmen</th>
+                  <th scope="col" className="is-num">NOK</th>
+                  <th scope="col">Durum</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.trainings.map((t) => (
+                  <tr key={t.name}>
+                    <td className="min-w-[160px] whitespace-normal">{t.name}</td>
+                    <td className="is-num">{t.ok}</td>
+                    <td className="is-num">{t.partial}</td>
+                    <td className="is-num">{t.nok}</td>
+                    <td>
+                      <span className={`bz-chip bz-chip--sm ${TRAINING_NEED[t.status].chip}`}>
+                        {TRAINING_NEED[t.status].label}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {/* Yetkinlik detayı */}
       <section className="bz-card mb-4 min-w-0 p-4" aria-labelledby="items-title">
         <h2 id="items-title" className="mb-3 text-[15px] font-bold text-foreground">
@@ -537,10 +634,10 @@ function Report({
                           </span>
                         )}
                       </td>
-                      <td className="is-num">{formatScore(i.self)}</td>
+                      <td className="is-num">{i.answers.SELF ?? formatScore(i.self)}</td>
                       {visibleOthers.map((g) => (
                         <td key={g.relation} className="is-num hidden md:table-cell">
-                          {formatScore(i.byGroup[g.relation])}
+                          {(g.relation === "MANAGER" && i.answers.MANAGER) || formatScore(i.byGroup[g.relation])}
                         </td>
                       ))}
                       <td className="is-num font-semibold">{formatScore(i.others)}</td>

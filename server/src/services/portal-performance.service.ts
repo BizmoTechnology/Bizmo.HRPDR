@@ -101,6 +101,8 @@ export interface PortalReviewResult {
   developmentAreas: PortalReviewItem[];
   blindSpots: PortalReviewItem[];
   hiddenStrengths: PortalReviewItem[];
+  /** Yöneticinin karar sorularına cevabı (ör. "Yetkin"); ad dönmez */
+  outcomes: Array<{ questionText: string; answer: string }>;
   /** Karıştırılmış yorumlar; yazar bilgisi dönmez, yalnız grup */
   comments: Array<{ relation: ReviewRelationKey; questionText: string; text: string }>;
 }
@@ -160,6 +162,9 @@ export async function getSharedReviewResults(
       developmentAreas: r.developmentAreas.map(toItem),
       blindSpots: r.blindSpots.map(toItem),
       hiddenStrengths: r.hiddenStrengths.map(toItem),
+      outcomes: r.outcomes
+        .filter((o) => o.relation === "MANAGER")
+        .map((o) => ({ questionText: o.questionText, answer: o.answer })),
       comments: r.comments.map((c) => ({ relation: c.relation, questionText: c.questionText, text: c.text })),
     });
   }

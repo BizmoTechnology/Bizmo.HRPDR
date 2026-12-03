@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Loader2, Shield, UserX } from "lucide-react";
 import { toast } from "sonner";
-import { GlassCard } from "@ph/ui";
+import { GlassCard, Tour } from "@ph/ui";
 import { cn } from "@/lib/utils";
 import { AppMark } from "@/components/AppMark";
 import { api, errorCode, errorMessage, hasToken } from "@/lib/api";
@@ -49,6 +49,12 @@ function isAnswered(q: Question, v: Value | undefined) {
   return String(v).trim().length > 0;
 }
 
+/** OK / Kısmen / NOK gibi kısa seçenekler yan yana sığar */
+function shortOptions(options: Record<string, string>) {
+  const labels = Object.values(options);
+  return labels.length <= 3 && labels.every((l) => l.length <= 6);
+}
+
 /** Ölçeğin uç etiketleri (1–5 Likert için) */
 function scaleLabels(min: number, max: number) {
   if (max - min === 4) return ["Hiç katılmıyorum", "Tamamen katılıyorum"];
@@ -60,6 +66,8 @@ export default function ReviewFormPage() {
   const router = useRouter();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [values, setValues] = useState<Record<string, Value>>({});
+  /** Seçenekli maddelerin isteğe bağlı açıklamaları */
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +77,8 @@ export default function ReviewFormPage() {
   const [done, setDone] = useState(false);
   const [declineOpen, setDeclineOpen] = useState(false);
   const lastAnswerAt = useRef<number>(Date.now());
+  /** Kayıtlar sırayla gider: geç varan eski seçim yenisinin üzerine yazmasın */
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,6 +94,7 @@ export default function ReviewFormPage() {
         else if (a.textAnswer) v[a.questionId] = a.textAnswer;
       }
       setValues(v);
+      setNotes(Object.fromEntries(d.answers.flatMap((a) => (a.choiceKey && a.textAnswer ? [[a.questionId, a.textAnswer]] : []))));
       if (d.status === "COMPLETED") setDone(true);
     } catch (err) {
       setError(errorMessage(err, "Değerlendirme yüklenemedi"));
@@ -123,9 +134,13 @@ export default function ReviewFormPage() {
         q.type === "SCALE"
           ? { scaleValue: value }
           : q.type === "MULTIPLE_CHOICE"
-            ? { choiceKey: value }
+            ? { choiceKey: value, textAnswer: notes[q.id]?.trim() || null }
             : { textAnswer: String(value) };
-      await api.post(`/api/reviews/portal/assignments/${id}/answer`, { questionId: q.id, durationSec, ...payload });
+      const request = saveQueue.current.then(() =>
+        api.post(`/api/reviews/portal/assignments/${id}/answer`, { questionId: q.id, durationSec, ...payload }),
+      );
+      saveQueue.current = request.catch(() => undefined);
+      await request;
       setMissing((m) => {
         if (!m.has(q.id)) return m;
         const n = new Set(m);
@@ -150,6 +165,7 @@ export default function ReviewFormPage() {
     }
     setCompleting(true);
     try {
+      await saveQueue.current;
       await api.post(`/api/reviews/portal/assignments/${id}/complete`);
       setDone(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -256,7 +272,7 @@ export default function ReviewFormPage() {
                 <>
                   <p className="mt-4 text-[14px] leading-relaxed text-fg2">
                     {detail.questions.length} soru · yaklaşık {Math.max(3, Math.round(detail.questions.length * 0.5))} dakika.
-                    Her ifade için gözlemlerinize en uygun puanı seçin; doğru ya da yanlış cevap yoktur.
+                    Her ifade için gözlemlerinize en uygun cevabı seçin; doğru ya da yanlış cevap yoktur.
                   </p>
                   <button
                     type="button"
@@ -273,7 +289,7 @@ export default function ReviewFormPage() {
                   </button>
                 </>
               ) : (
-                <div className="mt-4 flex items-center gap-2">
+                <div id="review-progress" className="mt-4 flex items-center gap-2">
                   <div
                     className="bz-progress flex-1"
                     role="progressbar"
@@ -290,6 +306,29 @@ export default function ReviewFormPage() {
                 </div>
               )}
 
+              {detail.status === "IN_PROGRESS" && detail.questions.some((q) => q.type === "MULTIPLE_CHOICE") && (
+                <Tour
+                  id="yonetici-formu-1"
+                  className="mt-3 text-fg2"
+                  steps={[
+                    {
+                      target: `[id="q-${detail.questions[0]!.id}"]`,
+                      title: "Her maddeyi değerlendirin",
+                      text: "Gözleminize uyan seçeneğe dokunun. Seçince altında açıklama alanı açılır; örnek yazmanız eğitim planına yardımcı olur.",
+                    },
+                    {
+                      target: "#review-progress",
+                      title: "Cevaplar kendiliğinden kaydedilir",
+                      text: "Yarıda bırakıp daha sonra kaldığınız yerden devam edebilirsiniz.",
+                    },
+                    {
+                      target: "#review-complete",
+                      title: "Kararı verip tamamlayın",
+                      text: "Son soruda genel kararınızı seçin. Tamamladıktan sonra cevaplar değiştirilemez.",
+                    },
+                  ]}
+                />
+              )}
               {detail.relation !== "SELF" && (
                 <button
                   type="button"
@@ -348,9 +387,17 @@ export default function ReviewFormPage() {
                             void save(q, n);
                           }} />
                         ) : q.type === "MULTIPLE_CHOICE" && q.options ? (
-                          <div className="mt-3 grid gap-2" role="radiogroup" aria-labelledby={`qt-${q.id}`}>
+                          <>
+                          <div
+                            className={cn("mt-3 grid gap-2", shortOptions(q.options) && "grid-flow-col auto-cols-fr")}
+                            role="radiogroup"
+                            aria-labelledby={`qt-${q.id}`}
+                          >
                             {Object.entries(q.options).map(([key, label]) => (
-                              <label key={key} className="bz-choice-card">
+                              <label
+                                key={key}
+                                className={cn("bz-choice-card", shortOptions(q.options!) && "!gap-2 !px-2.5")}
+                              >
                                 <input
                                   type="radio"
                                   name={`q-${q.id}`}
@@ -364,6 +411,19 @@ export default function ReviewFormPage() {
                               </label>
                             ))}
                           </div>
+                          {v !== undefined && (
+                            <textarea
+                              className="bz-field mt-2 min-h-[44px] py-2"
+                              rows={1}
+                              aria-label={`Açıklama: ${q.text}`}
+                              value={notes[q.id] ?? ""}
+                              maxLength={5000}
+                              placeholder="Açıklama (isteğe bağlı)"
+                              onChange={(e) => setNotes((s) => ({ ...s, [q.id]: e.target.value }))}
+                              onBlur={() => void save(q, v)}
+                            />
+                          )}
+                          </>
                         ) : (
                           <textarea
                             className="bz-field mt-3 min-h-[96px] py-2.5"
@@ -388,7 +448,7 @@ export default function ReviewFormPage() {
             )}
 
             {detail.status === "IN_PROGRESS" && (
-              <div className="mt-5">
+              <div id="review-complete" className="mt-5">
                 <button
                   type="button"
                   onClick={() => void complete()}

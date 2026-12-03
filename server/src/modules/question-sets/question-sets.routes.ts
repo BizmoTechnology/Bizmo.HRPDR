@@ -101,6 +101,17 @@ const questionSetRoutes: FastifyPluginAsync = async (fastify) => {
       });
       const form360ById = new Map(form360.map((g) => [g.questionSetId, g._count._all]));
 
+      // Yalnız yöneticinin doldurduğu formlar (CNC yetkinlik, etik ve disiplin)
+      const managerForms = await prisma.questionSetItem.findMany({
+        where: {
+          questionSetId: { in: sets.map((s) => s.id) },
+          question: { tags: { has: "yonetici-formu" } },
+        },
+        distinct: ["questionSetId"],
+        select: { questionSetId: true },
+      });
+      const managerFormIds = new Set(managerForms.map((m) => m.questionSetId));
+
       const data = sets.map((s) => ({
         id: s.id,
         name: s.name,
@@ -115,6 +126,7 @@ const questionSetRoutes: FastifyPluginAsync = async (fastify) => {
         weightDomain: s.weightDomain,
         itemCount: s._count.items,
         form360Count: form360ById.get(s.id) ?? 0,
+        isManagerForm: managerFormIds.has(s.id),
         createdBy: s.createdBy,
         createdAt: s.createdAt,
         updatedAt: s.updatedAt,

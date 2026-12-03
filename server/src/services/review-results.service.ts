@@ -45,6 +45,7 @@ import {
   type QuestionSetSnapshot,
   type SnapshotQuestion,
 } from "./session-questions.service.js";
+import { computeTrainingNeeds, type TrainingNeed } from "./training-needs.js";
 
 // ─── Sabitler ve tipler ─────────────────────────────
 
@@ -53,6 +54,9 @@ export type ReviewRelationKey = (typeof REVIEW_RELATIONS)[number];
 
 /** Anonimlik eşiğine tabi gruplar */
 export const ANONYMOUS_RELATIONS: readonly ReviewRelationKey[] = ["PEER", "SUBORDINATE"];
+
+/** Cevapları isimle gösterilebilen gruplar */
+const NAMED_RELATIONS = ["SELF", "MANAGER"] as const;
 
 export type RaterWeights = Record<ReviewRelationKey, number>;
 
@@ -123,6 +127,17 @@ export interface ItemResult {
   byGroup: Partial<Record<ReviewRelationKey, number>>;
   /** Ters puanlanan madde: puan çevrilmiştir; metin olumsuz ifadedir */
   reverse: boolean;
+  /** Seçenekli maddede verilen cevap (ör. "Kısmen"); yalnız isimli gruplar, grupta tek kişi varsa */
+  answers: Partial<Record<"SELF" | "MANAGER", string>>;
+}
+
+/** Puana girmeyen seçenekli soru (ör. "Yetkin / Gelişim gerekli"); yalnız isimli gruplar */
+export interface OutcomeResult {
+  questionId: string;
+  questionText: string;
+  relation: "SELF" | "MANAGER";
+  raterName: string;
+  answer: string;
 }
 
 export interface CommentResult {
@@ -177,6 +192,10 @@ export interface SubjectResults {
   blindSpots: ItemResult[];
   /** Gizli güçlü yan: diğerleri öz puandan en az GAP_THRESHOLD yüksek */
   hiddenStrengths: ItemResult[];
+  /** Formun karar sorularına verilen cevaplar (öz değerlendirme ve yönetici) */
+  outcomes: OutcomeResult[];
+  /** Eğitim etiketli maddelerden çıkan ihtiyaçlar; etiketsiz formda boş */
+  trainings: TrainingNeed[];
   /** Karıştırılmış (tamamlanma sırasını yansıtmaz) yorumlar */
   comments: CommentResult[];
   /** Özensiz değerlendirici işaretleri; yalnız panel (admin) görünümünde dolu */
@@ -235,13 +254,9 @@ function weightedMean(
   return total > 0 ? sum / total : null;
 }
 
-/**
- * SCALE cevabını 0–10 bandına çevirir. Boyut puanlarıyla (computeScaleScores) aynı
- * kuralı kullanır; ters puanlanan maddelerde (`scoring.reverse`) ölçek ters çevrilir.
- */
-function normalizeScale(q: SnapshotQuestion, value: number | null | undefined): number | null {
-  if (value === null || value === undefined) return null;
-  return scoreAnswer(q, { questionId: q.id, scaleValue: value });
+/** Puana giren soru: ölçek ya da puan anahtarlı seçenekli (OK / Kısmen / NOK) */
+export function isScoredQuestion(q: Pick<SnapshotQuestion, "type" | "scoring">): boolean {
+  return q.type === "SCALE" || (q.type === "MULTIPLE_CHOICE" && !!parseQuestionScoring(q.scoring)?.key);
 }
 
 /** Deterministik karıştırma: sıra tamamlanma zamanını ele vermez, her çağrıda aynıdır */
@@ -249,8 +264,6 @@ function stableShuffle<T extends { id: string }>(items: T[], salt: string): T[] 
   const key = (id: string) => createHash("sha256").update(`${salt}:${id}`).digest("hex");
   return [...items].sort((a, b) => (key(a.id) < key(b.id) ? -1 : 1));
 }
-
-const COMMENT_TYPES = new Set(["OPEN_ENDED", "BEHAVIORAL", "SITUATIONAL"]);
 
 async function resolveSnapshot(cycle: {
   questionSetSnapshot: Prisma.JsonValue | null;
@@ -319,7 +332,7 @@ export async function getSubjectResults(
   const snapshot = await resolveSnapshot(cycle);
   const weights = readRaterWeights(cycle.raterWeights);
   const minRaters = Math.max(1, cycle.anonymityMinRaters);
-  const scaleQuestions = snapshot.questions.filter((q) => q.type === "SCALE");
+  const scoredQuestions = snapshot.questions.filter(isScoredQuestion);
   const questionById = new Map(snapshot.questions.map((q) => [q.id, q]));
 
   const active = subject.assignments.filter((a) => a.status !== "DECLINED");
@@ -348,12 +361,13 @@ export async function getSubjectResults(
   const raterItems = new Map<string, Map<string, number>>();
   for (const a of completed) {
     if (!visibleRelations.has(a.relation as ReviewRelationKey)) continue;
-    raterScores.set(a.id, computeScaleScores(scaleQuestions, a.answers));
+    raterScores.set(a.id, computeScaleScores(scoredQuestions, a.answers));
     const items = new Map<string, number>();
     for (const ans of a.answers) {
       const q = questionById.get(ans.questionId);
-      if (!q || q.type !== "SCALE") continue;
-      const v = normalizeScale(q, ans.scaleValue);
+      if (!q) continue;
+      // Boyut puanlarıyla (computeScaleScores) aynı kural
+      const v = scoreAnswer(q, ans);
       if (v !== null) items.set(q.id, v);
     }
     raterItems.set(a.id, items);
@@ -375,6 +389,16 @@ export async function getSubjectResults(
       .filter((v): v is number => typeof v === "number");
     return mean(values);
   };
+
+  /** İsimli gruplarda (öz, yönetici) seçilen seçeneğin metni; anonim gruplardan hiç okunmaz */
+  const choiceLabels = (relation: "SELF" | "MANAGER", q: SnapshotQuestion) =>
+    q.type !== "MULTIPLE_CHOICE"
+      ? []
+      : byRelation.get(relation)!.flatMap((a) => {
+          const choice = a.answers.find((x) => x.questionId === q.id)?.choiceKey;
+          if (!choice) return [];
+          return [{ raterName: `${a.rater.firstName} ${a.rater.lastName}`, answer: q.options?.[choice] ?? choice }];
+        });
 
   const otherRelations = REVIEW_RELATIONS.filter((r) => r !== "SELF");
 
@@ -408,7 +432,7 @@ export async function getSubjectResults(
 
   // ── Maddeler (yetkinlik detayı) ──
   const items: ItemResult[] = [];
-  for (const q of scaleQuestions) {
+  for (const q of scoredQuestions) {
     const byGroupRaw = Object.fromEntries(
       REVIEW_RELATIONS.map((r) => [r, groupItem(r, q.id)]),
     ) as Record<ReviewRelationKey, number | null>;
@@ -429,6 +453,11 @@ export async function getSubjectResults(
       gap: self !== null && others !== null ? Math.round((self - others) * 10) / 10 : null,
       byGroup,
       reverse: parseQuestionScoring(q.scoring)?.reverse === true,
+      answers: Object.fromEntries(
+        NAMED_RELATIONS.map((r) => [r, choiceLabels(r, q)] as const)
+          .filter(([, labels]) => labels.length === 1)
+          .map(([r, labels]) => [r, labels[0]!.answer]),
+      ),
     });
   }
 
@@ -443,7 +472,8 @@ export async function getSubjectResults(
     .slice(0, 3);
   const strengthIds = new Set(strengths.map((s) => s.questionId));
   const developmentAreas = [...withOthers]
-    .filter((i) => !strengthIds.has(i.questionId))
+    // Tam puanlı madde (ör. hepsi OK) gelişim alanı değildir
+    .filter((i) => !strengthIds.has(i.questionId) && i.others! < 10)
     .sort((a, b) => a.others! - b.others!)
     .slice(0, 3);
   const blindSpots = highlightable
@@ -452,6 +482,19 @@ export async function getSubjectResults(
   const hiddenStrengths = highlightable
     .filter((i) => i.gap !== null && i.gap <= -GAP_THRESHOLD)
     .sort((a, b) => a.gap! - b.gap!);
+
+  // ── Karar soruları ve eğitim ihtiyacı ──
+  const outcomes: OutcomeResult[] = snapshot.questions
+    .filter((q) => !isScoredQuestion(q))
+    .flatMap((q) =>
+      NAMED_RELATIONS.flatMap((relation) =>
+        choiceLabels(relation, q).map((c) => ({ questionId: q.id, questionText: q.text, relation, ...c })),
+      ),
+    );
+  const trainings = computeTrainingNeeds(
+    scoredQuestions,
+    new Map(items.flatMap((i) => (i.others === null ? [] : [[i.questionId, i.others] as const]))),
+  );
 
   // ── Gruplar ──
   const groups: GroupResult[] = groupMeta.map(({ relation, assigned, done, hiddenReason }) => {
@@ -504,7 +547,7 @@ export async function getSubjectResults(
     for (const ans of a.answers) {
       const q = questionById.get(ans.questionId);
       const text = ans.textAnswer?.trim();
-      if (!q || !text || !COMMENT_TYPES.has(q.type)) continue;
+      if (!q || !text) continue;
       rawComments.push({
         id: ans.id,
         relation,
@@ -584,6 +627,8 @@ export async function getSubjectResults(
     developmentAreas,
     blindSpots,
     hiddenStrengths,
+    outcomes,
+    trainings,
     comments,
     raterFlags,
     completedRaters: completed.length,

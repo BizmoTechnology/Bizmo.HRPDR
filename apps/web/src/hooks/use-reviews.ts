@@ -137,6 +137,8 @@ export interface ItemResult {
   byGroup: Partial<Record<ReviewRelation, number>>;
   /** Ters puanlanan madde: puan çevrilmiştir (yüksek = olumlu); metin olumsuz ifadedir */
   reverse?: boolean;
+  /** Seçenekli maddede verilen cevap (ör. "Kısmen") */
+  answers: Partial<Record<"SELF" | "MANAGER", string>>;
 }
 
 export interface SubjectResults {
@@ -174,6 +176,21 @@ export interface SubjectResults {
   developmentAreas: ItemResult[];
   blindSpots: ItemResult[];
   hiddenStrengths: ItemResult[];
+  outcomes: Array<{
+    questionId: string;
+    questionText: string;
+    relation: "SELF" | "MANAGER";
+    raterName: string;
+    answer: string;
+  }>;
+  trainings: Array<{
+    name: string;
+    total: number;
+    ok: number;
+    partial: number;
+    nok: number;
+    status: "REQUIRED" | "PLAN" | "NOT_NEEDED" | "IN_PROGRESS";
+  }>;
   comments: Array<{
     id: string;
     relation: ReviewRelation;
@@ -282,6 +299,25 @@ export function useSubjectResults(cycleId: string, subjectId: string) {
 function useInvalidateCycles() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: ["review-cycles"] });
+}
+
+/** İsteğe bağlı örnek veri: iki tamamlanmış değerlendirme */
+export function useReviewSamples(enabled: boolean) {
+  return useQuery({
+    queryKey: ["review-cycles", "samples"],
+    queryFn: () => api.get<{ data: { loaded: boolean } }>("/api/review-cycles/samples").then((r) => r.data.data),
+    enabled,
+  });
+}
+
+export function useToggleReviewSamples() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (load: boolean) =>
+      load ? api.post("/api/review-cycles/samples", {}) : api.delete("/api/review-cycles/samples"),
+    // Örnekler personel ve org şeması listelerini de değiştirir
+    onSuccess: () => qc.invalidateQueries(),
+  });
 }
 
 export function useCreateReviewCycle() {

@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import {
+  MANAGER_FORM_TEMPLATES,
   SECTOR_TEMPLATES,
   templateQuestionFields,
   templateQuestionId,
@@ -7,7 +8,8 @@ import {
 } from "./sector-templates/index.js";
 
 /**
- * Talaşlı imalat sektörel soru şablonlarını (CNC, depo, bakım, beyaz yaka) ekler.
+ * Talaşlı imalat sektörel soru şablonlarını (CNC, depo, bakım, beyaz yaka) ve yöneticinin
+ * doldurduğu formları (CNC yetkinlik, etik ve disiplin) ekler.
  *
  * İdempotent ve yalnız ekleme yapar:
  * - Set zaten varsa (İK düzenlemiş ya da silmiş olsa bile) dokunulmaz.
@@ -23,7 +25,7 @@ export async function seedSectorTemplates(params: {
   const created: string[] = [];
   const skipped: string[] = [];
 
-  for (const template of SECTOR_TEMPLATES) {
+  for (const template of [...SECTOR_TEMPLATES, ...MANAGER_FORM_TEMPLATES]) {
     const setId = templateSetId(template, organizationId);
     const existing = await prisma.questionSet.findUnique({ where: { id: setId }, select: { id: true } });
     if (existing) {

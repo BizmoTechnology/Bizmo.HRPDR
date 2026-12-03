@@ -26,7 +26,7 @@ ortak cihazda (kiosk) önceki kişinin Bizmo.ID oturumuyla girilemez. Portaldan 
 
 ```env
 AUTH_MODE=hybrid
-BIZMO_ID_ISSUER=https://id.bizmo.com.tr/realms/bizmo   # discovery'deki issuer ile birebir aynı
+BIZMO_ID_ISSUER=https://id.bizmo.work/realms/bizmo   # discovery'deki issuer ile birebir aynı
 BIZMO_ID_CLIENT_ID=bizmo-atlas
 BIZMO_ID_CLIENT_SECRET=...        # Bizmo.ID paneli → Uygulamalar → Sırları göster
 BIZMO_ID_WEBHOOK_SECRET=whsec_... # aynı yerden
@@ -52,12 +52,52 @@ Panel → **Uygulamalar → Uygulama ekle**:
 | Callback | `API_PUBLIC_URL/api/auth/bizmo-id/callback` |
 | Webhook | `API_PUBLIC_URL/api/auth/bizmo-id/webhook` |
 | Back-channel logout | `API_PUBLIC_URL/api/auth/bizmo-id/backchannel-logout` |
-| Valid post logout redirect URIs | `APP_URL/login` ve (portal açıksa) `PORTAL_URL/login` |
+| Valid post logout redirect URIs | Panel uygulama adresinden `APP_URL` kökü + `/*` olarak kendisi yazar (`APP_URL/login`'i kapsar). Portal açılırsa `PORTAL_URL/login` Keycloak'ta ayrıca eklenir. |
 | Veri kapsamları | `profile`, `email`; portal sicil eşlemesi için `bizmo.org`. `bizmo.groups` **açılmamalı** (Groups desteklenmez). |
 | SCIM | Taban adres `API_PUBLIC_URL/scim/v2`, Bearer token = `BIZMO_ID_SCIM_TOKEN` |
 
 Erişim: kişiye veya gruba `bizmo-atlas` istemcisinin `access` rolü verilir. Erişimi olmayan kişi Bizmo.ID'de
 durdurulur; Atlas ayrıca `resource_access.bizmo-atlas.roles` içinde `access`'i denetler.
+
+## Ortamlar
+
+Atlas tek alan adında yayınlanır (diğer Bizmo uygulamaları gibi): ters vekil `/` → web (3000),
+`/api` ve `/scim` → API (3001). Bu yüzden `API_PUBLIC_URL` = `APP_URL`. Portal ayrı alan adındadır.
+
+| | Üretim | Demo |
+|---|---|---|
+| Bizmo.ID (`BIZMO_ID_ISSUER`) | `https://id.bizmo.work/realms/bizmo` | `https://id.bizmo.dev/realms/bizmo` |
+| `APP_URL`, `API_PUBLIC_URL`, `NEXT_PUBLIC_API_URL` | `https://atlas.bizmo.work` | `https://atlas.bizmo.dev` |
+| `PORTAL_URL` | `https://atlas-portal.bizmo.work` | `https://atlas-portal.bizmo.dev` |
+| Callback | `https://atlas.bizmo.work/api/auth/bizmo-id/callback` | `https://atlas.bizmo.dev/api/auth/bizmo-id/callback` |
+| Webhook | DNS kaydı açılınca eklenir (Bizmo.ID çözülemeyen adresi kabul etmez) | `https://atlas.bizmo.dev/api/auth/bizmo-id/webhook` |
+| Back-channel logout | `https://atlas.bizmo.work/api/auth/bizmo-id/backchannel-logout` | `https://atlas.bizmo.dev/api/auth/bizmo-id/backchannel-logout` |
+
+Her iki ortamda sunucu `server/.env`:
+
+```env
+AUTH_MODE=hybrid          # yerel giriş açık kalır; central'a erişim açılmadan geçilmez
+BIZMO_ID_PORTAL=false
+BIZMO_ID_CLIENT_ID=bizmo-atlas
+BIZMO_ID_CLIENT_SECRET=   # yayın sırasında o ortamın panelinden (Sırları göster) doğrudan bu dosyaya
+BIZMO_ID_WEBHOOK_SECRET=  # aynı yerden
+CORS_ORIGINS=<APP_URL>,<PORTAL_URL>
+TRUST_PROXY=1             # ters vekil arkasında (gerçek istemci IP'si ve https)
+```
+
+Sırlar panelde durur ve istendiğinde yeniden gösterilir; yayından önce bir yere kopyalanmaz.
+
+### Erişim durumu: kapalı
+
+`bizmo-atlas` iki ortama da **kimseye açık olmadan** kaydedilir (kayıt henüz yapılmadı; panelde yönetici
+oturumu gerekir): `access` rolü hiçbir kişiye, gruba, pakete verilmez (erişim matrisi boş). Uygulamanın süper yönetici rolü boş bırakılır; `bizmo-atlas`
+Bizmo.ID'nin varsayılan listesinde (`DEFAULT_SUPER_ADMIN_ROLES`) olmadığı için süper yöneticilere de `access`
+dağıtılmaz. Uygulama "Uygulamalarım"da yalnız erişimi olana görünür, yani kimseye görünmez. Uygulama
+**etkin** bırakılır: panelde pasife almak Keycloak client'ını tümden kapatır, giriş "erişim yok" yerine
+istemci hatasıyla düşer ve pilot açılışta iki adım gerekir.
+
+Hybrid modda giriş ekranında "Bizmo.ID ile giriş" düğmesi görünür; erişimi olmayan kişi Bizmo.ID'de "erişim
+yok" ile durdurulur, şifreli giriş her zamanki gibi çalışır. Açılış: önce pilot gruba `access`, sonra herkese.
 
 ## Uçlar
 

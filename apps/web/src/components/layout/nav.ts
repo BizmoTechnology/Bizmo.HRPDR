@@ -10,6 +10,7 @@ import {
   Sparkles,
   Radar,
   Network,
+  LifeBuoy,
   type LucideIcon,
 } from "lucide-react";
 import { usePermissions } from "@/lib/roles";
@@ -65,6 +66,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: "AI yapılandırma", href: "/ai-config", icon: BrainCircuit, keywords: ["yapay zeka", "openai", "model"], requires: "aiConfig" },
       { label: "Ayarlar", href: "/settings", icon: Settings, keywords: ["hesap", "profil", "şifre"] },
+      { label: "Destek", href: "/support", icon: LifeBuoy, keywords: ["yardım", "talep", "hata", "öneri", "soru", "helpdesk", "destek merkezi"] },
     ],
   },
 ];

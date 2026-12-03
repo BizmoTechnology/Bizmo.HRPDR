@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, LogOut, Menu, Moon, Search, Sun, User } from "lucide-react";
+import { Bell, LifeBuoy, LogOut, Menu, Moon, Search, Sun, User } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useTheme } from "@ph/ui";
@@ -59,6 +59,10 @@ export function Topbar({
   const isMac = useIsMac();
   const router = useRouter();
   const crumbs = useBreadcrumbs();
+  const pathname = usePathname();
+  // Destek formu hangi ekranda sorun yaşandığını bilsin (sunucu kimlikleri ve sorgu dizesini atar)
+  const supportHref =
+    pathname && !pathname.startsWith("/support") ? `/support?from=${encodeURIComponent(pathname)}` : "/support";
   const { resolved, setTheme } = useTheme();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -165,6 +169,15 @@ export function Topbar({
         >
           <Search />
         </button>
+
+        <Link
+          href={supportHref}
+          className="bz-icon-btn"
+          aria-label="Destek talebi oluştur"
+          title="Destek talebi oluştur"
+        >
+          <LifeBuoy />
+        </Link>
 
         <button
           type="button"

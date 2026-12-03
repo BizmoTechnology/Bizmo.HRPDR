@@ -894,6 +894,11 @@ PATCH  /api/ai/providers/:id/default  Varsayılan yap
 GET    /api/ai/usage                Kullanım özeti (token, maliyet, provider kırılımı)
 GET    /api/ai/usage/export         CSV (maliyet raporu)
 
+HELPDESK (Bizmo.HelpDesk; ayrıntı docs/HELPDESK.md — portal: /api/portal/helpdesk/*)
+GET    /api/helpdesk/status         { enabled, linked }: bağlantı açık mı, hesap Bizmo.ID'ye bağlı mı
+POST   /api/helpdesk/tickets        Destek talebi (tür, başlık, açıklama, aciliyet) → { code }; saatte 10
+GET    /api/helpdesk/tickets        Taleplerim (son 20; açık olanların durumu HelpDesk'ten yenilenir)
+
 HEALTH & OBSERVABILITY
 GET    /health                      Liveness
 GET    /health/ready                DB + Redis kontrolü

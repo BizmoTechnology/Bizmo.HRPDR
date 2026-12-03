@@ -36,6 +36,7 @@ import careerPlansRoutes from "./modules/career-plans/career-plans.routes.js";
 import trainingsRoutes from "./modules/trainings/trainings.routes.js";
 import orgSettingsRoutes from "./modules/org-settings/org-settings.routes.js";
 import portalMeRoutes from "./modules/portal-me/portal-me.routes.js";
+import helpdeskRoutes from "./modules/helpdesk/helpdesk.routes.js";
 import { requeueStaleAnalyses } from "./services/session-analysis.service.js";
 
 /** TRUST_PROXY: boş/false → güvenme, sayı → proxy atlama sayısı (nginx için 1), aksi halde IP/CIDR listesi */
@@ -164,6 +165,8 @@ await app.register(careerPlansRoutes, { prefix: "/api/personnel/:personnelId/car
 await app.register(trainingsRoutes, { prefix: "/api/personnel/:personnelId/trainings" });
 await app.register(orgSettingsRoutes, { prefix: "/api/org-settings" });
 await app.register(portalMeRoutes, { prefix: "/api/portal/me" });
+await app.register(helpdeskRoutes, { prefix: "/api/helpdesk", audience: "admin" });
+await app.register(helpdeskRoutes, { prefix: "/api/portal/helpdesk", audience: "portal" });
 
 // ── Start ─────────────────────────────────────────
 

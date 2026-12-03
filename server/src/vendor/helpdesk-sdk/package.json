@@ -1,0 +1,11 @@
+{
+  "name": "@bizmo/helpdesk-sdk",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Bizmo.HelpDesk SDK: tema yardım düğmesinin taşıyıcısı ve kişi adına aktarıcı, hata bildirimi, Yenilikler penceresi (tarayıcı) ve ingest istemcisi (sunucu)",
+  "exports": {
+    ".": "./src/browser.ts",
+    "./server": "./src/server.ts"
+  }
+}

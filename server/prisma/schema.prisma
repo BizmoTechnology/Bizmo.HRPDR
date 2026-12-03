@@ -1031,3 +1031,34 @@ model PersonnelTraining {
   @@unique([personnelId, name])
   @@index([organizationId])
 }
+
+// ─────────────────────────────────────────
+// DESTEK TALEPLERİ (Bizmo.HelpDesk)
+// ─────────────────────────────────────────
+// Talebin kendisi Bizmo.HelpDesk'te durur. Ingest API'si kişiye göre liste vermediği için
+// "Taleplerim" ekranı burada tutulan iz üzerinden çalışır: kod, başlık ve son bilinen durum.
+
+enum HelpdeskRequesterKind {
+  USER
+  PERSONNEL
+}
+
+model HelpdeskTicket {
+  id             String                @id @default(cuid())
+  /// Kiracı yalıtımı: her sorgu organizationId ile filtrelenir
+  organizationId String
+  requesterKind  HelpdeskRequesterKind
+  /// User.id ya da Personnel.id (requesterKind'e göre)
+  requesterId    String
+  /// HelpDesk talep kodu (ör. DST-2026-00412)
+  code           String                @unique
+  type           String
+  urgency        String?
+  title          String
+  /// Son bilinen HelpDesk durumu; liste açılınca HelpDesk'ten yenilenir
+  status         String                @default("new")
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  @@index([organizationId, requesterKind, requesterId, createdAt])
+}

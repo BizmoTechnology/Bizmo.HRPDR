@@ -1,0 +1,10 @@
+{
+  "source": "BizmoTechnology/Bizmo.HelpDesk",
+  "commit": "460d56b9e409",
+  "version": "0.2.0",
+  "files": {
+    "package.json": "9cad4aa7b987ccb963b380efebd36c4b97bcdc5cc4887b89336fa3d341ed1420",
+    "src/browser.ts": "a39b6388a511aa31143281963a98e4dbbe7793b4a7460f56f4b8d189057c1e14",
+    "src/server.ts": "3d0b2d7b5c487fb531ab6eb76db5b65c1a264a7d7527919d88b8dda169679276"
+  }
+}

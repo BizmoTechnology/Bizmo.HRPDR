@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
@@ -10,6 +11,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Compass,
+  LifeBuoy,
   Lock,
   LogOut,
   Moon,
@@ -97,12 +99,15 @@ export default function HomePage() {
   return (
     <main className="bz-aurora min-h-dvh w-full px-4 pb-12 pt-5 sm:pt-8">
       <div className="mx-auto w-full max-w-[760px]">
-        {/* Üst çubuk: marka + tema + çıkış */}
+        {/* Üst çubuk: marka + destek + tema + çıkış */}
         <header className="mb-6 flex items-center gap-2.5">
           <AppMark size="sm" />
           <span className="min-w-0 flex-1 truncate font-display text-[15px] font-extrabold tracking-[-0.01em] text-foreground">
             Bizmo.Atlas
           </span>
+          <Link href="/support" className="bz-icon-btn" aria-label="Destek talebi oluştur" title="Destek talebi oluştur">
+            <LifeBuoy />
+          </Link>
           <button
             type="button"
             onClick={() => setTheme(resolved === "dark" ? "light" : "dark")}

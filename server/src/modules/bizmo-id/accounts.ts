@@ -1,4 +1,6 @@
-import { Prisma } from "@prisma/client";
+import { randomBytes } from "node:crypto";
+import { Prisma, type UserRole } from "@prisma/client";
+import bcrypt from "bcryptjs";
 import { prisma } from "../../lib/prisma.js";
 import { BIZMO_ID_PROVIDER, type BizmoIdConfig } from "./config.js";
 
@@ -9,7 +11,8 @@ import { BIZMO_ID_PROVIDER, type BizmoIdConfig } from "./config.js";
  *  1. `externalId = sub` olan hesap varsa odur (pasifse reddedilir).
  *  2. Yoksa BIZMO_ID_ORG_SLUG kurumunda aynı e-posta; yalnız `email_verified === true` iken
  *     bağlanır. Aday başka bir sub'a bağlıysa reddedilir.
- *  3. Hesap yoksa reddedilir (otomatik hesap açılmaz; rol Atlas'ta yönetilir).
+ *  3. Hesap yoksa: Bizmo.ID'de `bizmo-atlas` için bir Atlas rolü atanmışsa (APP_ROLE_MAP) hesap o rolle
+ *     açılır ve sub'a bağlanır; rol yoksa reddedilir. Rol yalnız hesap açılırken okunur; sonrası Atlas'ta yönetilir.
  */
 
 export type SsoErrorCode =
@@ -58,6 +61,35 @@ export function identityFromClaims(claims: Record<string, unknown>): BizmoIdenti
   };
 }
 
+/**
+ * Bizmo.ID istemci rolü → Atlas rolü (öncelik sırasıyla; ilk eşleşen kullanılır). Bizmo.ID süper
+ * yöneticilerine `super_admin` rolü, uygulamanın "Süper yönetici rolü" ayarıyla dağıtılır.
+ */
+export const APP_ROLE_MAP: ReadonlyArray<readonly [string, UserRole]> = [
+  ["super_admin", "SUPER_ADMIN"],
+  ["admin", "ADMIN"],
+  ["hr_manager", "HR_MANAGER"],
+  ["analyst", "ANALYST"],
+  ["viewer", "VIEWER"],
+];
+
+/** id_token ve access token'daki `resource_access.<clientId>.roles` birleşimi */
+export function appRolesFromClaims(clientId: string, ...claimSets: Array<Record<string, unknown> | null | undefined>): string[] {
+  const out = new Set<string>();
+  for (const claims of claimSets) {
+    const ra = claims?.["resource_access"] as Record<string, { roles?: unknown }> | undefined;
+    const roles = ra?.[clientId]?.roles;
+    if (Array.isArray(roles)) for (const r of roles) if (typeof r === "string") out.add(r);
+  }
+  return [...out];
+}
+
+/** Hesap açarken verilecek Atlas rolü; eşleşen rol yoksa null (hesap açılmaz) */
+export function provisionRoleFromAppRoles(roles: readonly string[]): UserRole | null {
+  for (const [appRole, userRole] of APP_ROLE_MAP) if (roles.includes(appRole)) return userRole;
+  return null;
+}
+
 let orgCache: { slug: string; id: string; at: number } | null = null;
 
 /** BIZMO_ID_ORG_SLUG kurumunun kimliği (1 dk önbellek) */
@@ -80,7 +112,11 @@ function isUniqueViolation(err: unknown): boolean {
 
 // ── Yönetim paneli kullanıcısı ────────────────────────
 
-export async function resolveAdminUser(cfg: BizmoIdConfig, identity: BizmoIdentityClaims) {
+export async function resolveAdminUser(
+  cfg: BizmoIdConfig,
+  identity: BizmoIdentityClaims,
+  provisionRole: UserRole | null = null,
+) {
   const orgId = await targetOrganizationId(cfg);
 
   const linked = await prisma.user.findFirst({
@@ -105,7 +141,10 @@ export async function resolveAdminUser(cfg: BizmoIdConfig, identity: BizmoIdenti
     include: { organization: true },
     take: 2,
   });
-  if (candidates.length === 0) throw new SsoError("NO_ACCOUNT");
+  if (candidates.length === 0) {
+    if (!provisionRole) throw new SsoError("NO_ACCOUNT");
+    return provisionAdminUser(orgId, identity, provisionRole);
+  }
   if (candidates.length > 1) throw new SsoError("ACCOUNT_CONFLICT", "E-posta birden fazla hesapta");
   const user = candidates[0]!;
   if (user.externalId && user.externalId !== identity.sub) {
@@ -134,6 +173,40 @@ export async function resolveAdminUser(cfg: BizmoIdConfig, identity: BizmoIdenti
  * Bağlı kullanıcının adını (ve kurumda çakışmıyorsa e-postasını) Bizmo.ID'deki değerle
  * günceller. Bizmo kurumsal kimliğinde ad ve e-posta yalnız Bizmo.ID'de düzenlenir.
  */
+/**
+ * Bizmo.ID ile ilk girişte hesap açar (e-posta doğrulanmış, kurumda aynı e-postalı hesap yok). Yerel şifre
+ * rastgele ve kimseye verilmez: hesap yalnız Bizmo.ID ile girer (şifre sıfırlama ile yerel şifre alınabilir).
+ */
+async function provisionAdminUser(orgId: string, identity: BizmoIdentityClaims, role: UserRole) {
+  const email = identity.email!;
+  const name = (identity.name ?? email.split("@")[0] ?? email).slice(0, 200);
+  try {
+    return await prisma.user.create({
+      data: {
+        organizationId: orgId,
+        email,
+        name,
+        role,
+        password: await bcrypt.hash(randomBytes(32).toString("base64url"), 12),
+        externalId: identity.sub,
+        externalProvider: BIZMO_ID_PROVIDER,
+      },
+      include: { organization: true },
+    });
+  } catch (err) {
+    // Eşzamanlı ilk giriş ya da aynı e-postalı silinmiş hesap
+    if (isUniqueViolation(err)) {
+      const existing = await prisma.user.findFirst({
+        where: { externalProvider: BIZMO_ID_PROVIDER, externalId: identity.sub, organizationId: orgId },
+        include: { organization: true },
+      });
+      if (existing?.isActive && !existing.deletedAt) return existing;
+      throw new SsoError("ACCOUNT_CONFLICT", "Hesap açılamadı: e-posta ya da kimlik başka hesapta");
+    }
+    throw err;
+  }
+}
+
 export async function syncLinkedUserProfile(
   userId: string,
   profile: { name?: string | null; email?: string | null },

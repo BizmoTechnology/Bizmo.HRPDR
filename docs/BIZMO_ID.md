@@ -4,7 +4,8 @@ Bizmo.Atlas, şirketin ortak kimlik sistemi **Bizmo.ID**'ye (Keycloak 26, OIDC) 
 Genel sözleşme: `bizmo.identity/docs/INTEGRATION_GUIDE.md`; referans uygulama bizmo.mail.
 
 Bizmo.ID yerel girişi kaldırmaz. Kullanıcı Bizmo.ID'de doğrulanır (şifre, OTP, passkey Bizmo.ID'de yapılır),
-Atlas kendi oturumunu (15 dk access token + httpOnly refresh çerezi) üretir. **Rol ve yetki Atlas'ta kalır.**
+Atlas kendi oturumunu (15 dk access token + httpOnly refresh çerezi) üretir. **Rol ve yetki Atlas'ta kalır**;
+Bizmo.ID'deki rol yalnız ilk girişte hesap açılırken okunur (aşağıda "Kullanıcı eşleme").
 
 ## Modlar
 
@@ -87,17 +88,37 @@ TRUST_PROXY=1             # ters vekil arkasında (gerçek istemci IP'si ve http
 
 Sırlar panelde durur ve istendiğinde yeniden gösterilir; yayından önce bir yere kopyalanmaz.
 
-### Erişim durumu: kapalı
+### Erişim ve roller
 
-`bizmo-atlas` **kimseye açık olmadan** kaydedilir. Durum (2026-12-04): üretimde kayıtlı, sırlar sunucuda,
-`/api/auth/mode` → `configured: true`; demoda kayıt bekliyor. Kural: `access` rolü hiçbir kişiye, gruba, pakete verilmez (erişim matrisi boş). Uygulamanın süper yönetici rolü boş bırakılır; `bizmo-atlas`
-Bizmo.ID'nin varsayılan listesinde (`DEFAULT_SUPER_ADMIN_ROLES`) olmadığı için süper yöneticilere de `access`
-dağıtılmaz. Uygulama "Uygulamalarım"da yalnız erişimi olana görünür, yani kimseye görünmez. Uygulama
-**etkin** bırakılır: panelde pasife almak Keycloak client'ını tümden kapatır, giriş "erişim yok" yerine
-istemci hatasıyla düşer ve pilot açılışta iki adım gerekir.
+`bizmo-atlas` kimseye açık olmadan kaydedildi (üretimde kayıtlı, sırlar sunucuda; demoda kayıt bekliyor). Atlas'a
+yalnız Bizmo.ID'de `bizmo-atlas` istemcisinin `access` rolü olan girer; Bizmo.OS de Atlas'ı yalnız onlara gösterir.
+Uygulama panelde **etkin** bırakılır: pasife almak Keycloak client'ını tümden kapatır.
 
-Hybrid modda giriş ekranında "Bizmo.ID ile giriş" düğmesi görünür; erişimi olmayan kişi Bizmo.ID'de "erişim
-yok" ile durdurulur, şifreli giriş her zamanki gibi çalışır. Açılış: önce pilot gruba `access`, sonra herkese.
+Atlas hesabı (rolüyle) iki yoldan biriyle olur:
+
+| Yol | Nasıl |
+|---|---|
+| Bizmo.ID rolü (önerilen) | Kişiye Bizmo.ID'de `bizmo-atlas` istemcisinin `access` + Atlas rolü verilir. İlk girişte hesap o rolle açılır. |
+| Atlas'ta elle | Kurumda aynı (doğrulanmış) e-postalı hesap varsa ona bağlanır; rolü Atlas'takidir. |
+
+| Bizmo.ID istemci rolü | Atlas rolü |
+|---|---|
+| `super_admin` | `SUPER_ADMIN` |
+| `admin` | `ADMIN` |
+| `hr_manager` | `HR_MANAGER` |
+| `analyst` | `ANALYST` |
+| `viewer` | `VIEWER` |
+
+Birden fazlası varsa en yetkilisi alınır. Yalnız `access` olan ve Atlas'ta hesabı bulunmayan kişi "Atlas'ta
+hesabınız yok" ile durur. Rol yalnız hesap açılırken okunur; sonra Atlas'ta değişir (Bizmo.ID'deki rol değişikliği
+var olan hesabı etkilemez).
+
+**Bizmo.ID süper yöneticileri:** Panel → Süper yöneticiler → "Uygulama rolleri" bölümünde Bizmo.Atlas'ın rolü
+`super_admin` yapılır. Bizmo.ID tüm süper yöneticilere `super_admin` + `access` rolünü dağıtır; ilk girişte
+`SUPER_ADMIN` hesabı açılır. Rol boşken süper yöneticiler Atlas'a erişemez.
+
+Diğer roller (`admin`, `hr_manager`, …) Panel → Yetki modeli → Roller ve matris'te `bizmo-atlas` için oluşturulup
+kişiye verilir; `super_admin` süper yönetici ayarıyla kendiliğinden oluşur.
 
 ## Uçlar
 
@@ -134,7 +155,8 @@ yok" ile durdurulur, şifreli giriş her zamanki gibi çalışır. Açılış: �
 1. `externalId = sub` olan kullanıcı varsa odur (pasif/silinmişse `ACCOUNT_DISABLED`; başka kurumdaysa `ACCOUNT_CONFLICT`).
 2. Yoksa `BIZMO_ID_ORG_SLUG` kurumunda aynı e-posta; yalnız `email_verified === true` iken bağlanır
    (`externalId`, `externalProvider = "bizmo-id"`). Başka bir sub'a bağlı hesap devralınmaz.
-3. Hesap yoksa `NO_ACCOUNT` (otomatik hesap açılmaz; hesabı ve rolü Atlas yöneticisi açar).
+3. Hesap yoksa: Bizmo.ID token'ında `bizmo-atlas` için Atlas rolü varsa (tablo yukarıda) e-posta doğrulanmışken
+   hesap o rolle açılır ve sub'a bağlanır (yerel şifre rastgeledir, verilmez). Rol yoksa `NO_ACCOUNT`.
 
 Her girişte bağlı hesabın adı (ve kurumda çakışmıyorsa e-postası) Bizmo.ID'deki değerle güncellenir.
 
@@ -165,7 +187,8 @@ bağlı yönetici hesabını pasifler ve oturumları kapatır, `active: true` Bi
 - Back-channel logout ve olaylar refresh token'ları siler; mevcut access token en çok 15 dk daha geçerlidir
   (her istekte hesabın etkin olduğu ayrıca denetlenir, pasiflenen hesap anında düşer).
 - Oturum politikası (Bizmo.ID'den ekran kilidi / boşta kalma süresi, INTEGRATION_GUIDE §6.5) henüz uygulanmadı.
-- Rol manifesti (`bizmo-roles.json`) ve Bizmo.ID'den rol ataması (§6.6) bilinçli olarak yok: roller Atlas'ta.
+- Rol manifesti (`bizmo-roles.json`) ve `roles.changed` ile rol eşitleme (§6.6) yok: Bizmo.ID rolü yalnız ilk
+  girişte hesap açarken okunur, sonra rol Atlas'ta yönetilir.
 - Bizmo.ID'ye bağlı hesapta şifreli giriş (hybrid modda) açık kalır; hesabın yerel şifresi ayrı bir kimlik
   bilgisidir.
 

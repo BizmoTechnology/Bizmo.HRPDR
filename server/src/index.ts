@@ -15,6 +15,7 @@ import { authenticate, authenticatePortal } from "./middleware/authenticate.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import bizmoIdRoutes from "./modules/bizmo-id/bizmo-id.routes.js";
 import scimRoutes from "./modules/bizmo-id/scim.routes.js";
+import { osFrameRoutes } from "./modules/os-frame/os-frame.routes.js";
 import { bizmoIdStatus } from "./modules/bizmo-id/config.js";
 import departmentsRoutes from "./modules/departments/departments.routes.js";
 import teamsRoutes from "./modules/teams/teams.routes.js";
@@ -145,6 +146,8 @@ app.get("/health/ready", async (_request, reply) => {
 await app.register(authRoutes, { prefix: "/api/auth" });
 await app.register(bizmoIdRoutes, { prefix: "/api/auth" });
 await app.register(scimRoutes, { prefix: "/scim/v2" });
+// Bizmo.OS çerçeve devri: /integ/v1/session-handoffs (yalnız iç ağ; kenar vekil /integ/ açmaz) ve /api/auth/handoff/redeem
+await app.register(osFrameRoutes);
 await app.register(departmentsRoutes, { prefix: "/api/departments" });
 await app.register(teamsRoutes, { prefix: "/api/teams" });
 await app.register(personnelRoutes, { prefix: "/api/personnel" });

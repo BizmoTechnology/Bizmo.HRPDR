@@ -46,6 +46,8 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  // Çerçeve köprüsü (src/lib/os-frame.ts) mesajları yalnız bu kökenlerle alıp verir; frame-ancestors ile aynı liste
+  env: { NEXT_PUBLIC_OS_ORIGINS: osOrigins.join(",") },
   // next/image kullanılmıyor: görsel optimizasyon uç noktası (bilinen DoS/RCE açıkları) kapalı
   images: { unoptimized: true },
   async headers() {

@@ -63,6 +63,8 @@ services:
       PORTAL_URL: https://atlas-portal.bizmo.work
       API_PUBLIC_URL: https://atlas.bizmo.work
       CORS_ORIGINS: https://atlas.bizmo.work,https://atlas-portal.bizmo.work
+      # Bizmo.OS çerçeve devri: devir kodu yalnız bu çatı kökenlerine verilir (web'deki OS_ORIGINS ile aynı; docs/BIZMO_OS.md)
+      OS_ORIGINS: https://os.bizmo.works,https://os.bizmo.work
       # İstek Bizmo Cloud nginx'inden (bizmo-cloud-network) gelir; X-Forwarded-For yalnız Docker ağlarından güvenilir
       TRUST_PROXY: 172.16.0.0/12
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET tanımlı değil}

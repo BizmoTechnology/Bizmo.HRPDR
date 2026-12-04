@@ -193,9 +193,11 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
 
   // ── Admin Token Yenileme ─────────────────────
   fastify.post("/refresh", refreshRateLimit, async (request, reply) => {
+    // Gövdedeki token önce: Bizmo.OS çerçevesindeki oturum (çerez yok, token bellekte; os-frame.routes.ts).
+    // Aynı sitedeki çerçevede tarayıcının başka bir Atlas oturumunun çerezi de gelebilir; devralınan oturum o olmamalı.
+    const bodyToken = (request.body as { refreshToken?: unknown } | undefined)?.refreshToken;
     const rawToken =
-      request.cookies?.["refreshToken"] ??
-      (request.body as { refreshToken?: string })?.refreshToken;
+      (typeof bodyToken === "string" && bodyToken ? bodyToken : undefined) ?? request.cookies?.["refreshToken"];
 
     if (!rawToken) {
       return reply.status(401).send({ code: "NO_REFRESH_TOKEN", message: "Yenileme token'ı bulunamadı", traceId: request.traceId });

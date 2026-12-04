@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { bizmoIdLogoutUrl } from "@/lib/bizmo-id";
+import { inOsFrame } from "@/lib/os-frame";
 import { useNotificationList, useMarkNotificationRead } from "@/hooks/use-api";
 import { findNavItem } from "./nav";
 
@@ -325,16 +326,21 @@ export function Topbar({
                     <User />
                     Profil ve ayarlar
                   </button>
-                  <div className="bz-menu-sep" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="bz-menu-item bz-menu-item--danger cursor-pointer"
-                    onClick={handleLogout}
-                  >
-                    <LogOut />
-                    Çıkış yap
-                  </button>
+                  {/* Bizmo.OS çerçevesinde oturum çatınındır: çıkış çatıdan yapılır */}
+                  {inOsFrame() ? null : (
+                    <>
+                      <div className="bz-menu-sep" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="bz-menu-item bz-menu-item--danger cursor-pointer"
+                        onClick={handleLogout}
+                      >
+                        <LogOut />
+                        Çıkış yap
+                      </button>
+                    </>
+                  )}
                 </motion.div>
               </>
             ) : null}

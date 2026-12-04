@@ -15,17 +15,24 @@ const AI_TIMEOUT_MS = 180_000;
 
 let accessToken: string | null = null;
 let onAuthFailure: (() => void) | null = null;
+/**
+ * Bizmo.OS çerçevesi (lib/os-session.ts): çerez yerine bellekte tutulan yenileme token'ı ve yenileme başarısız
+ * olunca çatıdan yeniden devir isteyen işlev. Çerçeve dışında ikisi de boştur.
+ */
+let frameRefreshToken: string | null = null;
+let frameReauth: (() => Promise<string | null>) | null = null;
 
 /**
  * 401 yanıtında yenilenmeyecek kimlik doğrulama çağrıları (ör. hatalı şifre).
  * logout / change-password gibi oturum gerektiren çağrılar bu listede değildir.
  */
 const PUBLIC_AUTH_ENDPOINT =
-  /\/api\/auth\/(login|refresh|forgot-password|reset-password|mode|bizmo-id\/exchange|bizmo-id\/logout)(\?|$)/;
+  /\/api\/auth\/(login|refresh|forgot-password|reset-password|mode|bizmo-id\/exchange|bizmo-id\/logout|handoff\/redeem)(\?|$)/;
 
 /** Kalıcı oturum bilgisi (auth store, localStorage "ph-auth") var mı? */
 function hasSessionHint(): boolean {
   if (typeof window === "undefined") return false;
+  if (frameRefreshToken) return true;
   try {
     return window.localStorage.getItem("ph-auth")?.includes('"isAuthenticated":true') ?? false;
   } catch {
@@ -35,6 +42,14 @@ function hasSessionHint(): boolean {
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
+}
+
+export function setFrameRefreshToken(token: string | null) {
+  frameRefreshToken = token;
+}
+
+export function setFrameReauth(fn: (() => Promise<string | null>) | null) {
+  frameReauth = fn;
 }
 
 /** Oturum yenilenemediğinde çağrılır (ör. auth store'u temizlemek için). */
@@ -64,13 +79,15 @@ export function refreshAccessToken(): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = axios
-    .post(`${API_BASE}/api/auth/refresh`, {}, { withCredentials: true })
+    .post(`${API_BASE}/api/auth/refresh`, frameRefreshToken ? { refreshToken: frameRefreshToken } : {}, { withCredentials: true })
     .then(({ data }) => {
       const token: string | undefined = data?.data?.accessToken;
       setAccessToken(token ?? null);
       return token ?? null;
     })
     .catch(() => null)
+    // Çerçevede yenilenemeyen oturum çatıdan yeniden devralınır
+    .then((token) => token ?? (frameReauth ? frameReauth() : null))
     .finally(() => {
       refreshPromise = null;
     });
@@ -99,7 +116,8 @@ api.interceptors.response.use(
 
       setAccessToken(null);
       onAuthFailure?.();
-      if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+      // Çerçevede giriş sayfasına gidilmez: AuthGuard "oturum alınamadı" ekranını gösterir
+      if (typeof window !== "undefined" && !frameReauth && !window.location.pathname.startsWith("/login")) {
         window.location.href = "/login";
       }
     }

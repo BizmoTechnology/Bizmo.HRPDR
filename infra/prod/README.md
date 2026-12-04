@@ -11,7 +11,7 @@ Bizmo Cloud sunucusunda (10.0.0.30) Docker yığını. Diğer Bizmo uygulamalar�
 | Port bloğu | 8780–8789: web 8780, API 8781, portal 8782, PostgreSQL 8785 |
 | Konteynerler | `bizmo_atlas_{postgres,api,web,portal}` (compose projesi `bizmo-atlas`) |
 | Ağ adları (bizmo-cloud-network) | `bizmo-atlas-api`, `bizmo-atlas-web`, `bizmo-atlas-portal` |
-| Veri | Birim `bizmo_atlas_postgres_data` (sunucu dosya yazmaz; raporlar istekte üretilir) |
+| Veri | Birim `bizmo_atlas_postgres_data` (sunucu dosya yazmaz; raporlar istekte üretilir). Gece şifreli yedek: aşağıda "Yedek" |
 | Sırlar | `~/bizmo-atlas-secrets/.env.prod` (600) — örnek: `env.prod.example` |
 | İmaj | `bizmo-atlas:prod`, her derlemede ayrıca `bizmo-atlas:<git sha>` (geri dönüş) |
 | Kimlik | `AUTH_MODE=hybrid`, `BIZMO_ID_ISSUER=https://id.bizmo.work/realms/bizmo`, `BIZMO_ID_CLIENT_ID=bizmo-atlas` |
@@ -87,8 +87,28 @@ Katalogda `atlas` hazır (erişim rolü `bizmo-atlas:access`). Çatı `os.bizmo.
 
 ## Yedek
 
-PostgreSQL birimi `bizmo_atlas_postgres_data`. Elle döküm:
-```bash
-docker exec bizmo_atlas_postgres pg_dump -U bizmo_atlas -Fc bizmo_atlas > atlas-$(date +%F).dump
+Kalıcı veri yalnız PostgreSQL birimi `bizmo_atlas_postgres_data`'dadır. Gece yedeği ve aylık geri yükleme tatbikatı
+(Bizmo.HelpDesk/Bizmo.Loop düzeni) kullanıcı crontab'ında:
+
+```cron
+55 2 * * * /home/cloudadmin/bizmo-projects/Bizmo.HRPDR/infra/prod/backup.sh 2>>/home/cloudadmin/bizmo-atlas-data/backups/logs/cron.log
+0 5 3 * * /home/cloudadmin/bizmo-projects/Bizmo.HRPDR/infra/prod/restore-drill.sh >>/home/cloudadmin/bizmo-atlas-data/backups/logs/drill.log 2>&1
 ```
-`ENCRYPTION_KEY` değişirse şifreli alanlar (AI anahtarları, 2FA sırları) çözülemez: sır dosyasını da yedekleyin.
+
+| | |
+|---|---|
+| Arşiv | `~/bizmo-atlas-data/backups/atlas-<zaman>.tar.gz.enc` (+ `.sha256`): `atlas.dump` (pg_dump -Fc), `globals.sql`, `MANIFEST` (sürüm, son göç, tüm tabloların satır sayısı), `SHA256SUMS` |
+| Şifre | AES-256-CBC, anahtar `~/bizmo-atlas-secrets/backup.env` → `BACKUP_ENCRYPTION_KEY` (ilk çalıştırmada üretilir). **Çevrim dışı saklayın**; o olmadan yedek açılmaz |
+| Saklama | 14 gün her gün, 8 hafta pazar, 12 ay her ayın 1'i (`KEEP_DAILY`, `KEEP_WEEKS`, `KEEP_MONTHS`) |
+| Dış kopya | İsteğe bağlı: `backup.env`'de `BACKUP_OFFSITE_URL` (mc alias URL'si), `BACKUP_OFFSITE_PATH` (kova/önek), isterseniz `BACKUP_OFFSITE_CONTAINER`. Yoksa yedek yalnız bu sunucudadır (günlükte uyarı) |
+| Tatbikat | `restore-drill.sh [arşiv]`: ağsız geçici PostgreSQL 16'da çözer, sağlamaları doğrular, yükler; son göçü ve her tablonun satırlarını MANIFEST ile karşılaştırır. Canlıya dokunmaz |
+| İzleme | `~/bizmo-atlas-data/status/atlas_backup.prom`, `atlas_restore_drill.prom`; günlükler `backups/logs/` |
+
+Elle yedek: `infra/prod/backup.sh` (terminalde çıktıyı ekrana yazar). Geri yükleme (canlıya, **veri silinir**):
+```bash
+mkdir -p /tmp/atlas-geri && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_ENCRYPTION_KEY \
+  -in atlas-<zaman>.tar.gz.enc | tar xz -C /tmp/atlas-geri
+docker exec -i bizmo_atlas_postgres pg_restore -U bizmo_atlas -d bizmo_atlas --clean --if-exists < /tmp/atlas-geri/atlas.dump
+```
+`ENCRYPTION_KEY` (`.env.prod`) arşive girmez; değişir ya da kaybolursa şifreli alanlar (AI anahtarları, 2FA sırları)
+çözülemez: `.env.prod`'u da çevrim dışı saklayın.

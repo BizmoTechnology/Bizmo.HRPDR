@@ -34,7 +34,8 @@ Bizmo.OS'ta adres tek tek `APP_URL_ATLAS`, katman `APP_TIER_ATLAS` (`frame` / `l
      (`/integ/v1/session-handoffs` 404).
 2. **Bizmo.ID bağlı** (`AUTH_MODE=hybrid` ya da `central`, `BIZMO_ID_*` dolu). Devir Bizmo.ID token'ına dayanır.
 3. **Atlas'ta yönetici hesabı**: devirde kişi Bizmo.ID girişindeki kurallarla eşlenir (`resolveAdminUser`,
-   [BIZMO_ID.md](BIZMO_ID.md)). Hesabı olmayan kişi çerçevede "oturum alınamadı" ekranını görür.
+   [BIZMO_ID.md](BIZMO_ID.md)). Hesabı yoksa, devir token'ındaki `bizmo-atlas` uygulama rolüyle (ör. `hr_manager`)
+   ilk açılışta oluşturulur; eşleşen rol de yoksa çerçevede "oturum alınamadı" ekranı görünür.
 4. **Bizmo.OS'tan Atlas API'sine iç ağ yolu**: çatı devir ucunu `http://bizmo-atlas-api:3001` adresinden
    (`bizmo-cloud-network`) çağırır. `/integ/` kenar vekilde internete kapalıdır (`infra/prod/nginx-atlas.conf`).
 5. **Bizmo.ID'de token değişimi**: Bizmo.OS kullanıcının token'ını `bizmo-atlas` audience'ına çevirir (Keycloak

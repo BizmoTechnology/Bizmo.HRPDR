@@ -4,7 +4,14 @@ import { prisma } from "../../lib/prisma.js";
 import { hashToken } from "../../lib/crypto.js";
 import { signTokens } from "../auth/auth.service.js";
 import { bizmoIdStatus } from "../bizmo-id/config.js";
-import { SsoError, identityFromClaims, resolveAdminUser, syncLinkedUserProfile } from "../bizmo-id/accounts.js";
+import {
+  SsoError,
+  appRolesFromClaims,
+  identityFromClaims,
+  provisionRoleFromAppRoles,
+  resolveAdminUser,
+  syncLinkedUserProfile,
+} from "../bizmo-id/accounts.js";
 import { redeemHandoff } from "../bizmo-id/flow.js";
 import { hasAppAccess, OidcError, randomToken } from "../bizmo-id/oidc.js";
 import {
@@ -65,7 +72,10 @@ export const osFrameRoutes: FastifyPluginAsync = async (fastify) => {
         // Erişim Bizmo.ID'de yönetilir (bizmo-atlas:access); çatı zaten süzer, burada derinlemesine savunma
         if (!hasAppAccess(claims, cfg.clientId)) throw new SsoError("ACCESS_DENIED", "Uygulama erişim rolü yok");
         const identity = identityFromClaims(claims);
-        user = await resolveAdminUser(cfg, identity);
+        // Bizmo.ID girişindeki gibi: hesap yoksa Bizmo.ID uygulama rolüyle (admin, hr_manager, ...) açılır (JIT);
+        // eşleşen rol yoksa NO_ACCOUNT
+        const provisionRole = provisionRoleFromAppRoles(appRolesFromClaims(cfg.clientId, claims));
+        user = await resolveAdminUser(cfg, identity, provisionRole);
         await syncLinkedUserProfile(user.id, { name: identity.name, email: identity.emailVerified ? identity.email : null });
       } catch (err) {
         if (err instanceof OsHandoffError) {

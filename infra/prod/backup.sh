@@ -8,7 +8,7 @@
 # Arşiv anahtarı: ~/bizmo-atlas-secrets/backup.env → BACKUP_ENCRYPTION_KEY (ilk çalıştırmada üretilir; çevrim dışı saklayın).
 # Uygulamanın ENCRYPTION_KEY'i (AI anahtarları, 2FA sırları) arşive girmez: .env.prod ayrıca çevrim dışı saklanır.
 # Saklama: KEEP_DAILY gün her gün, KEEP_WEEKS hafta pazar, KEEP_MONTHS ay her ayın 1'i.
-# Dış kopya: backup.env'de BACKUP_OFFSITE_URL (mc alias URL'si) ve BACKUP_OFFSITE_PATH (kova/önek) varsa;
+# Dış kopya: backup.env'de BACKUP_OFFSITE_URL (mc alias URL'si) ve BACKUP_OFFSITE_PATH (kova/önek) varsa (kurulum: minio-setup.sh);
 #   BACKUP_OFFSITE_CONTAINER tanımlıysa o konteynerdeki mc kullanılır (ör. minio, URL http://…@127.0.0.1:9000).
 #   Yoksa uyarı yazılır, yedek yalnız bu sunucuda kalır.
 # İzleme: ~/bizmo-atlas-data/status/atlas_backup.prom (textfile biçimi).

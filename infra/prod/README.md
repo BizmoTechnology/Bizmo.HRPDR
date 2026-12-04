@@ -100,7 +100,7 @@ Kalıcı veri yalnız PostgreSQL birimi `bizmo_atlas_postgres_data`'dadır. Gece
 | Arşiv | `~/bizmo-atlas-data/backups/atlas-<zaman>.tar.gz.enc` (+ `.sha256`): `atlas.dump` (pg_dump -Fc), `globals.sql`, `MANIFEST` (sürüm, son göç, tüm tabloların satır sayısı), `SHA256SUMS` |
 | Şifre | AES-256-CBC, anahtar `~/bizmo-atlas-secrets/backup.env` → `BACKUP_ENCRYPTION_KEY` (ilk çalıştırmada üretilir). **Çevrim dışı saklayın**; o olmadan yedek açılmaz |
 | Saklama | 14 gün her gün, 8 hafta pazar, 12 ay her ayın 1'i (`KEEP_DAILY`, `KEEP_WEEKS`, `KEEP_MONTHS`) |
-| Dış kopya | İsteğe bağlı: `backup.env`'de `BACKUP_OFFSITE_URL` (mc alias URL'si), `BACKUP_OFFSITE_PATH` (kova/önek), isterseniz `BACKUP_OFFSITE_CONTAINER`. Yoksa yedek yalnız bu sunucudadır (günlükte uyarı) |
+| Dış kopya | Ortak `minio` konteynerinde kova `bizmo-atlas-backups/db/` (sürümleme açık, nesneler 400 gün). MinIO verisi ayrı diskte (`/media/cloudadmin/Cloud`, aynı sunucu). Yazan kullanıcı `bizmo-atlas-backup` yalnız bu kovaya yazar/okur/listeler, **silemez**. Kurulum bir kez: `infra/prod/minio-setup.sh` (yönetici bilgisi konteyner içinde okunur; `backup.env`'e `BACKUP_OFFSITE_*` yazar) |
 | Tatbikat | `restore-drill.sh [arşiv]`: ağsız geçici PostgreSQL 16'da çözer, sağlamaları doğrular, yükler; son göçü ve her tablonun satırlarını MANIFEST ile karşılaştırır. Canlıya dokunmaz |
 | İzleme | `~/bizmo-atlas-data/status/atlas_backup.prom`, `atlas_restore_drill.prom`; günlükler `backups/logs/` |
 
@@ -109,6 +109,11 @@ Elle yedek: `infra/prod/backup.sh` (terminalde çıktıyı ekrana yazar). Geri y
 mkdir -p /tmp/atlas-geri && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_ENCRYPTION_KEY \
   -in atlas-<zaman>.tar.gz.enc | tar xz -C /tmp/atlas-geri
 docker exec -i bizmo_atlas_postgres pg_restore -U bizmo_atlas -d bizmo_atlas --clean --if-exists < /tmp/atlas-geri/atlas.dump
+```
+MinIO'dan geri almak (sunucu diski kaybolduysa; yedek kullanıcısının bilgisi `backup.env`'de):
+```bash
+docker exec -e MC_HOST_off="$(grep -m1 '^BACKUP_OFFSITE_URL=' ~/bizmo-atlas-secrets/backup.env | cut -d= -f2-)" minio \
+  mc cat off/bizmo-atlas-backups/db/atlas-<zaman>.tar.gz.enc > atlas-<zaman>.tar.gz.enc
 ```
 `ENCRYPTION_KEY` (`.env.prod`) arşive girmez; değişir ya da kaybolursa şifreli alanlar (AI anahtarları, 2FA sırları)
 çözülemez: `.env.prod`'u da çevrim dışı saklayın.

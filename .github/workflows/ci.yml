@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Testler veritabanına bağlanmaz; yapılandırma doğrulaması (server/src/config) yalnız adresin varlığını ister.
+      NODE_ENV: test
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          # Üretim imajıyla aynı ana sürüm (Dockerfile: node:20-bookworm-slim)
+          node-version: 20
+          cache: npm
+      # postinstall: packages/shared derlenir
+      - run: npm ci --no-audit --no-fund
+      - run: npx prisma generate
+        working-directory: server
+      - run: npm run type-check
+      - run: npm run lint
+      # OIDC doğrulama, webhook imzası, SCIM, HelpDesk, Bizmo.OS devri, açık yönlendirme
+      - run: npm test -w server
+      - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    needs: check
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      # Demo ve üretim yığınlarının kullandığı imaj (API, panel, portal); yalnız derlenir, itilmez
+      - run: >-
+          docker build -t bizmo-atlas:${{ github.sha }}
+          --build-arg NEXT_PUBLIC_API_URL=https://atlas.example
+          --build-arg NEXT_PUBLIC_PORTAL_URL=https://atlas-portal.example
+          --build-arg OS_ORIGINS=https://os.example
+          .

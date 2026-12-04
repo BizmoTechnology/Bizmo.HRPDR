@@ -12,7 +12,9 @@ import {
 } from "./config.js";
 import {
   SsoError,
+  appRolesFromClaims,
   identityFromClaims,
+  provisionRoleFromAppRoles,
   resolveAdminUser,
   resolvePortalPersonnel,
   revokeSessionsBySub,
@@ -190,7 +192,8 @@ const bizmoIdRoutes: FastifyPluginAsync = async (fastify) => {
           const person = await resolvePortalPersonnel(cfg, identity);
           subjectId = person.id;
         } else {
-          const user = await resolveAdminUser(cfg, identity);
+          const provisionRole = provisionRoleFromAppRoles(appRolesFromClaims(cfg.clientId, claims, accessClaims));
+          const user = await resolveAdminUser(cfg, identity, provisionRole);
           await syncLinkedUserProfile(user.id, { name: identity.name, email: identity.emailVerified ? identity.email : null });
           subjectId = user.id;
         }

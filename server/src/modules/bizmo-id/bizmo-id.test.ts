@@ -13,7 +13,7 @@ import { SignJWT, exportJWK, generateKeyPair, createLocalJWKSet, type JWK } from
 import { safeReturnTo, type BizmoIdConfig } from "./config.js";
 import { signWebhook, verifyWebhook } from "./webhook.js";
 import { applyScimPatch, extractScimUser, parseScimFilter } from "./scim.routes.js";
-import { identityFromClaims } from "./accounts.js";
+import { appRolesFromClaims, identityFromClaims, provisionRoleFromAppRoles } from "./accounts.js";
 import {
   BACKCHANNEL_LOGOUT_EVENT,
   buildAuthorizationUrl,
@@ -128,6 +128,22 @@ describe("id_token claim eşlemesi", () => {
     });
     assert.deepEqual(id, { sub: "s1", email: "ali@bizmo.com.tr", emailVerified: true, name: "Ali Veli", employeeNumber: "P001" });
     assert.equal(identityFromClaims({ sub: "s2", email: "x@y", email_verified: "true" }).emailVerified, false);
+  });
+});
+
+describe("Bizmo.ID rolüyle hesap açma (JIT)", () => {
+  it("id_token ve access token rollerini birleştirir, başka istemcinin rollerini almaz", () => {
+    const id = { resource_access: { "bizmo-atlas": { roles: ["access"] }, "bizmo-mail": { roles: ["super_admin"] } } };
+    const at = { resource_access: { "bizmo-atlas": { roles: ["access", "super_admin", 7] } } };
+    assert.deepEqual(appRolesFromClaims("bizmo-atlas", id, at, null).sort(), ["access", "super_admin"]);
+    assert.deepEqual(appRolesFromClaims("bizmo-atlas", { resource_access: "bozuk" }), []);
+  });
+
+  it("en yetkili eşleşen rolü seçer; yalnız access ile hesap açılmaz", () => {
+    assert.equal(provisionRoleFromAppRoles(["access", "viewer", "super_admin"]), "SUPER_ADMIN");
+    assert.equal(provisionRoleFromAppRoles(["access", "hr_manager", "analyst"]), "HR_MANAGER");
+    assert.equal(provisionRoleFromAppRoles(["access"]), null);
+    assert.equal(provisionRoleFromAppRoles(["SUPER_ADMIN", "superadmin"]), null);
   });
 });
 

@@ -89,8 +89,8 @@ Sırlar panelde durur ve istendiğinde yeniden gösterilir; yayından önce bir 
 
 ### Erişim durumu: kapalı
 
-`bizmo-atlas` iki ortama da **kimseye açık olmadan** kaydedilir (kayıt henüz yapılmadı; panelde yönetici
-oturumu gerekir): `access` rolü hiçbir kişiye, gruba, pakete verilmez (erişim matrisi boş). Uygulamanın süper yönetici rolü boş bırakılır; `bizmo-atlas`
+`bizmo-atlas` **kimseye açık olmadan** kaydedilir. Durum (2026-12-04): üretimde kayıtlı, sırlar sunucuda,
+`/api/auth/mode` → `configured: true`; demoda kayıt bekliyor. Kural: `access` rolü hiçbir kişiye, gruba, pakete verilmez (erişim matrisi boş). Uygulamanın süper yönetici rolü boş bırakılır; `bizmo-atlas`
 Bizmo.ID'nin varsayılan listesinde (`DEFAULT_SUPER_ADMIN_ROLES`) olmadığı için süper yöneticilere de `access`
 dağıtılmaz. Uygulama "Uygulamalarım"da yalnız erişimi olana görünür, yani kimseye görünmez. Uygulama
 **etkin** bırakılır: panelde pasife almak Keycloak client'ını tümden kapatır, giriş "erişim yok" yerine

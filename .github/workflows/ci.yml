@@ -25,8 +25,9 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          # Üretim imajıyla aynı ana sürüm (Dockerfile: node:20-bookworm-slim)
-          node-version: 20
+          # Test betiği glob kalıbı kullanır ("src/**/*.test.ts"); node --test bunu Node 22'den itibaren açar.
+          # Üretim imajı (node:20-bookworm-slim) aşağıdaki image işinde derlenir.
+          node-version: 22
           cache: npm
       # postinstall: packages/shared derlenir
       - run: npm ci --no-audit --no-fund

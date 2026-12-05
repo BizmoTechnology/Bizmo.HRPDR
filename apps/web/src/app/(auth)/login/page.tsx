@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 import { motion } from "framer-motion";
 import { Eye, EyeOff, BrainCircuit, Cog, Target, BarChart3, AlertCircle, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ export default function LoginPage() {
     handleSubmit,
     watch,
     formState: { errors },
-  } = useForm<LoginInput>({
+  } = useForm<z.input<typeof loginSchema>, unknown, LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { rememberMe: false },
   });

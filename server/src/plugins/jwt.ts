@@ -28,7 +28,7 @@ const jwtPlugin: FastifyPluginAsync<JwtPluginOptions> = async (fastify, opts) =>
     },
   });
 
-  fastify.decorateRequest("user", null);
+  fastify.decorateRequest("user", null as unknown as JwtPayload);
 
   fastify.decorateRequest("jwtVerify", async function jwtVerify<T extends object = JwtPayload>(
     this: FastifyRequest,

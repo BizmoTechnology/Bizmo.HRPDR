@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 import { createPersonnelSchema, type CreatePersonnelInput } from "@ph/shared";
 import { Save, Loader2, AlertTriangle } from "lucide-react";
 import { GlassCard } from "@ph/ui";
@@ -122,7 +123,7 @@ export function PersonnelForm({
     setValue,
     getValues,
     formState: { errors, isSubmitting },
-  } = useForm<CreatePersonnelInput>({
+  } = useForm<z.input<typeof createPersonnelSchema>, unknown, CreatePersonnelInput>({
     resolver: zodResolver(createPersonnelSchema),
     defaultValues: {
       status: "ACTIVE",
@@ -133,7 +134,8 @@ export function PersonnelForm({
     },
   });
 
-  const selectedDepartmentId = watch("departmentId");
+  // Ön işlemeli alanların form tipi Zod 4 ile unknown; değer her zaman kimlik ya da boş
+  const selectedDepartmentId = watch("departmentId") as string | null | undefined;
   const { data: teams } = useTeamsByDepartment(selectedDepartmentId);
 
   // Departman değişince önceki departmanın takımı seçili kalmasın
@@ -266,7 +268,7 @@ export function PersonnelForm({
                   render={({ field }) => (
                     <DateTimePicker
                       id="birthDate"
-                      value={field.value ?? ""}
+                      value={(field.value as string | null | undefined) ?? ""}
                       onChange={field.onChange}
                       placeholder="Doğum tarihi ve saat"
                     />
@@ -422,7 +424,7 @@ export function PersonnelForm({
                   render={({ field }) => (
                     <DateTimePicker
                       id="hireDate"
-                      value={field.value ?? ""}
+                      value={(field.value as string | null | undefined) ?? ""}
                       onChange={field.onChange}
                       placeholder="İşe giriş tarihi ve saat"
                     />

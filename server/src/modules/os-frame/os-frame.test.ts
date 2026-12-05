@@ -11,6 +11,8 @@ import type { BizmoIdConfig } from "../bizmo-id/config.js";
 import { hasAppAccess, setOidcTestOverrides } from "../bizmo-id/oidc.js";
 import { NONCE_RE, OsHandoffError, allowedTopOrigin, handoffClients, osOrigins, verifyOsBearer } from "./os-frame.js";
 
+type CryptoKey = import("node:crypto").webcrypto.CryptoKey;
+
 describe("OS_ORIGINS ve çatı kökeni", () => {
   it("yalnız https kökenlerini (geliştirmede localhost http) alır", () => {
     assert.deepEqual(

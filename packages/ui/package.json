@@ -16,15 +16,15 @@
     "@bizmo/theme": "file:../../packages/theme",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
-    "framer-motion": "^11.2.10",
-    "lucide-react": "^0.395.0",
+    "framer-motion": "^11.18.2",
+    "lucide-react": "^0.577.0",
     "tailwind-merge": "^2.3.0"
   },
   "devDependencies": {
-    "@types/react": "^18.3.3",
-    "@types/react-dom": "^18.3.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "eslint": "^8.57.0",
-    "eslint-config-next": "14.2.5",
+    "eslint-config-next": "15.5.29",
     "typescript": "*"
   }
 }

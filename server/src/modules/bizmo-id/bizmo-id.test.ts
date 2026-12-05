@@ -24,6 +24,8 @@ import {
   verifyLogoutToken,
 } from "./oidc.js";
 
+type CryptoKey = import("node:crypto").webcrypto.CryptoKey;
+
 describe("safeReturnTo (açık yönlendirme yok)", () => {
   it("uygulama içi yolları kabul eder", () => {
     assert.equal(safeReturnTo("/personnel?page=2", "admin"), "/personnel?page=2");

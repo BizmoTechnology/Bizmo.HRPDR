@@ -114,7 +114,7 @@ const departmentRoutes: FastifyPluginAsync = async (fastify) => {
       if (err instanceof z.ZodError) {
         return reply.status(400).send({
           code: "VALIDATION_ERROR",
-          message: err.errors.map((e) => e.message).join(", "),
+          message: err.issues.map((e) => e.message).join(", "),
           traceId: request.traceId,
         });
       }
@@ -227,7 +227,7 @@ const departmentRoutes: FastifyPluginAsync = async (fastify) => {
       if (err instanceof z.ZodError) {
         return reply.status(400).send({
           code: "VALIDATION_ERROR",
-          message: err.errors.map((e) => e.message).join(", "),
+          message: err.issues.map((e) => e.message).join(", "),
           traceId: request.traceId,
         });
       }

@@ -41,10 +41,14 @@ import helpdeskRoutes from "./modules/helpdesk/helpdesk.routes.js";
 import { requeueStaleAnalyses } from "./services/session-analysis.service.js";
 
 /** TRUST_PROXY: boş/false → güvenme, sayı → proxy atlama sayısı (nginx için 1), aksi halde IP/CIDR listesi */
-function parseTrustProxy(value: string | undefined): boolean | number | string[] {
+function parseTrustProxy(value: string | undefined): boolean | string[] | ((addr: string, hop: number) => boolean) {
   if (!value || value === "false") return false;
   if (value === "true") return true;
-  if (/^\d+$/.test(value)) return parseInt(value, 10);
+  if (/^\d+$/.test(value)) {
+    // Sayı: en yakın n proxy'ye güvenilir (Fastify 5 tipleri sayıyı kabul etmiyor; proxy-addr ile aynı kural)
+    const hops = parseInt(value, 10);
+    return (_addr, hop) => hop < hops;
+  }
   return value.split(",").map((v) => v.trim()).filter(Boolean);
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { AlertCircle, Network } from "lucide-react";
+import { AlertCircle, Network, Upload } from "lucide-react";
 import { OrgChartTree } from "@/components/performance/OrgChartTree";
 import { useOrgChart } from "@/hooks/use-reviews";
 import { usePermissions } from "@/lib/roles";
@@ -26,6 +27,12 @@ export default function OrgChartPage() {
             Kimin kime bağlı olduğunu düzenleyin. 360° dönemlerinde yönetici, eş düzey ve ast önerileri buradan gelir.
           </p>
         </div>
+        {canManage && (
+          <Link href="/performance/org-chart/import" className="bz-btn">
+            <Upload />
+            İçe aktar (XLSX / CSV)
+          </Link>
+        )}
       </motion.div>
 
       {isLoading ? (
@@ -53,7 +60,16 @@ export default function OrgChartPage() {
               <Network />
             </span>
             <p className="bz-empty__title">Henüz personel yok</p>
-            <p className="bz-empty__text">Personel ekledikten sonra yönetici ilişkilerini burada kurabilirsiniz.</p>
+            <p className="bz-empty__text">
+              Personel ekledikten sonra yönetici ilişkilerini burada kurabilirsiniz ya da şemayı Excel / CSV dosyasından
+              içe aktarabilirsiniz.
+            </p>
+            {canManage && (
+              <Link href="/performance/org-chart/import" className="bz-btn bz-btn--soft mt-2">
+                <Upload />
+                İçe aktar
+              </Link>
+            )}
           </div>
         </div>
       ) : (

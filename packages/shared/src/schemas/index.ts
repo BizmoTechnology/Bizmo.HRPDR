@@ -135,7 +135,7 @@ export const terminatePersonnelSchema = z.object({
       "RETIREMENT",
       "OTHER",
     ],
-    { errorMap: () => ({ message: "Ayrılış nedenini seçin" }) },
+    { error: "Ayrılış nedenini seçin" },
   ),
   note: emptyToNull(z.string().trim().max(2000).nullable().optional()),
   /** Kişi yöneticiyse doğrudan astlarının yöneticisi boşaltılsın mı (İK onayı) */
@@ -186,7 +186,7 @@ export const createQuestionSchema = z.object({
   phase: questionPhaseEnum,
   weight: z.number().min(0.1).max(10).default(1.0),
   followUpPrompt: z.string().optional().nullable(),
-  options: z.record(z.string()).optional().nullable(),
+  options: z.record(z.string(), z.string()).optional().nullable(),
   minScale: z.number().int().min(0).optional().nullable(),
   maxScale: z.number().int().max(100).optional().nullable(),
   tags: z.array(z.string()).default([]),
@@ -273,7 +273,7 @@ export const createAiConfigSchema = z.object({
   apiKey: z.string().min(1),
   isDefault: z.boolean().default(false),
   purpose: z.string().min(1),
-  config: z.record(z.unknown()).optional().nullable(),
+  config: z.record(z.string(), z.unknown()).optional().nullable(),
 });
 
 // ─────────────────────────────────────────

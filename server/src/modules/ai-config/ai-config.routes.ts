@@ -25,7 +25,7 @@ const createSchema = z
       .transform((v) => v || DEFAULT_PURPOSE),
     isDefault: z.boolean().optional().default(false),
     isActive: z.boolean().optional().default(true),
-    config: z.record(z.unknown()).optional(),
+    config: z.record(z.string(), z.unknown()).optional(),
   });
 
 const updateSchema = z.object({
@@ -35,7 +35,7 @@ const updateSchema = z.object({
   purpose: z.string().trim().min(1).max(200).optional(),
   isDefault: z.boolean().optional(),
   isActive: z.boolean().optional(),
-  config: z.record(z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
 });
 
 const listAbacusModelsSchema = z
@@ -144,7 +144,7 @@ const aiConfigRoutes: FastifyPluginAsync = async (fastify) => {
       if (err instanceof z.ZodError) {
         return reply.status(400).send({
           code: "VALIDATION_ERROR",
-          message: err.errors.map((e) => e.message).join(", "),
+          message: err.issues.map((e) => e.message).join(", "),
           traceId: request.traceId,
         });
       }
@@ -210,7 +210,7 @@ const aiConfigRoutes: FastifyPluginAsync = async (fastify) => {
       if (err instanceof z.ZodError) {
         return reply.status(400).send({
           code: "VALIDATION_ERROR",
-          message: err.errors.map((e) => e.message).join(", "),
+          message: err.issues.map((e) => e.message).join(", "),
           traceId: request.traceId,
         });
       }
@@ -366,7 +366,7 @@ const aiConfigRoutes: FastifyPluginAsync = async (fastify) => {
       if (err instanceof z.ZodError) {
         return reply.status(400).send({
           code: "VALIDATION_ERROR",
-          message: err.errors.map((e) => e.message).join(", "),
+          message: err.issues.map((e) => e.message).join(", "),
           traceId: request.traceId,
         });
       }
@@ -456,7 +456,7 @@ const aiConfigRoutes: FastifyPluginAsync = async (fastify) => {
       if (err instanceof z.ZodError) {
         return reply.status(400).send({
           code: "VALIDATION_ERROR",
-          message: err.errors.map((e) => e.message).join(", "),
+          message: err.issues.map((e) => e.message).join(", "),
           traceId: request.traceId,
         });
       }
@@ -504,7 +504,7 @@ const aiConfigRoutes: FastifyPluginAsync = async (fastify) => {
       if (err instanceof z.ZodError) {
         return reply.status(400).send({
           code: "VALIDATION_ERROR",
-          message: err.errors.map((e) => e.message).join(", "),
+          message: err.issues.map((e) => e.message).join(", "),
           traceId: request.traceId,
         });
       }

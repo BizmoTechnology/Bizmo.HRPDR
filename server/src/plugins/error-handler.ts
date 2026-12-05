@@ -17,7 +17,7 @@ export function registerErrorHandlers(app: FastifyInstance) {
     if (error instanceof ZodError) {
       return reply.status(400).send({
         code: "VALIDATION_ERROR",
-        message: error.errors
+        message: error.issues
           .map((e) => (e.path.length ? `${e.path.join(".")}: ${e.message}` : e.message))
           .join(", "),
         details: error.flatten(),

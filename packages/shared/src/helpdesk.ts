@@ -48,7 +48,7 @@ export const supportDiagnosticsSchema = z
 
 export const createSupportTicketSchema = z
   .object({
-    type: z.enum(SUPPORT_TICKET_TYPES, { errorMap: () => ({ message: "Talep türünü seçin" }) }),
+    type: z.enum(SUPPORT_TICKET_TYPES, { error: "Talep türünü seçin" }),
     title: z
       .string()
       .trim()
@@ -59,7 +59,7 @@ export const createSupportTicketSchema = z
       .trim()
       .min(SUPPORT_DESCRIPTION_MIN, `Açıklama en az ${SUPPORT_DESCRIPTION_MIN} karakter olmalı`)
       .max(SUPPORT_DESCRIPTION_MAX, `Açıklama en çok ${SUPPORT_DESCRIPTION_MAX.toLocaleString("tr-TR")} karakter olabilir`),
-    urgency: z.enum(SUPPORT_URGENCIES, { errorMap: () => ({ message: "Aciliyeti seçin" }) }).default("medium"),
+    urgency: z.enum(SUPPORT_URGENCIES, { error: "Aciliyeti seçin" }).default("medium"),
     diagnostics: supportDiagnosticsSchema.optional(),
   })
   .strict();

@@ -112,7 +112,7 @@ export default function QuestionSetDetailPage() {
     handleSubmit: handleEditSubmit,
     reset: resetEditForm,
     formState: { errors: editErrors },
-  } = useForm<EditQsFormValues>({
+  } = useForm<z.input<typeof editQsSchema>, unknown, EditQsFormValues>({
     resolver: zodResolver(editQsSchema),
     defaultValues: {
       name: "",

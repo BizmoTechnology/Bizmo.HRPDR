@@ -79,7 +79,7 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
 
 function mockFetch(handler: Handler) {
   const calls: Call[] = [];
-  const fn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fn = (async (input: Parameters<typeof fetch>[0] | URL, init?: RequestInit) => {
     const call: Call = {
       url: String(input),
       method: init?.method ?? "GET",
@@ -121,7 +121,7 @@ async function buildApp(opts: { config?: HelpdeskConfig; handler?: Handler; stor
   const fetchMock = mockFetch(opts.handler ?? (() => json(202, { id: "t1", code: "DST-2026-00001", status: "new", url: "/tickets/DST-2026-00001" })));
   const mem = memoryStore();
   const store = opts.store ?? mem.store;
-  app.decorateRequest("user", null);
+  app.decorateRequest("user", null as never);
   const fakeAuth = (type?: string) => async (request: { headers: Record<string, unknown>; user: unknown }) => {
     request.user = { sub: String(request.headers["x-test-sub"] ?? "u1"), orgId: "org1", role: "ADMIN", type };
   };

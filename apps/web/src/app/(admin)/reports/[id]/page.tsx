@@ -114,8 +114,10 @@ function answerText(a: NonNullable<NonNullable<ReportDetail["session"]>["answers
 }
 
 async function exportToExcel(report: ReportDetail) {
-  const XLSX = await import("xlsx");
-  const wb = XLSX.utils.book_new();
+  const [{ toXlsxWorkbook }, { bizmoDownload }] = await Promise.all([
+    import("@/lib/xlsx-workbook"),
+    import("@bizmo/theme/lists"),
+  ]);
   const s = report.session;
   const name = `${report.personnel.firstName} ${report.personnel.lastName}`;
   const scores = (report.fullReportJson?.dimensionScores ?? s?.dimensionScores ?? {}) as Record<string, number>;
@@ -132,25 +134,30 @@ async function exportToExcel(report: ReportDetail) {
     [],
     ["Yönetici Özeti", report.executiveSummary ?? ""],
   ];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), "Özet");
 
-  const scoreRows = DIMENSION_ORDER.filter((d) => typeof scores[d] === "number").map((d) => ({
-    Boyut: DIMENSION_LABELS[d] ?? d,
-    Skor: scores[d],
-  }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(scoreRows), "Boyut Skorları");
+  const scoreRows: (string | number)[][] = [
+    ["Boyut", "Skor"],
+    ...DIMENSION_ORDER.filter((d) => typeof scores[d] === "number").map((d) => [DIMENSION_LABELS[d] ?? d, scores[d]!]),
+  ];
 
-  const answerRows = (s?.answers ?? []).map((a, i) => ({
-    "#": i + 1,
-    Soru: a.question?.text ?? "",
-    Boyut: a.question ? DIMENSION_LABELS[a.question.dimension] ?? a.question.dimension : "",
-    Cevap: answerText(a),
-    "Süre (sn)": a.durationSec ?? "",
-  }));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(answerRows), "Cevaplar");
+  const answerRows: (string | number)[][] = [
+    ["#", "Soru", "Boyut", "Cevap", "Süre (sn)"],
+    ...(s?.answers ?? []).map((a, i) => [
+      i + 1,
+      a.question?.text ?? "",
+      a.question ? (DIMENSION_LABELS[a.question.dimension] ?? a.question.dimension) : "",
+      answerText(a),
+      a.durationSec ?? "",
+    ]),
+  ];
 
+  const book = toXlsxWorkbook([
+    { name: "Özet", rows: summaryRows },
+    { name: "Boyut Skorları", rows: scoreRows, header: true },
+    { name: "Cevaplar", rows: answerRows, header: true },
+  ]);
   const safeName = name.replace(/[^\p{L}\p{N}]+/gu, "_");
-  XLSX.writeFile(wb, `rapor_${safeName}_${report.personnel.employeeId}.xlsx`);
+  bizmoDownload(book, `rapor_${safeName}_${report.personnel.employeeId}.xlsx`);
 }
 
 /** Künye satırı: etiket üstte soluk, değer altta kalın (DESIGN.md §41 `__facts`) */

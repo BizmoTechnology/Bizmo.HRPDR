@@ -94,10 +94,8 @@ const portalPasswordSchema = z.object({
 const updateSchema = createSchema.partial();
 
 const terminateSchema = z.object({
-  date: z.coerce.date({ errorMap: () => ({ message: "Geçerli bir ayrılış tarihi girin" }) }),
-  reason: z.enum(terminationReasonEnum.options, {
-    errorMap: () => ({ message: "Geçerli bir ayrılış nedeni seçin" }),
-  }),
+  date: z.coerce.date({ error: "Geçerli bir ayrılış tarihi girin" }),
+  reason: z.enum(terminationReasonEnum.options, { error: "Geçerli bir ayrılış nedeni seçin" }),
   note: emptyToNull(z.string().trim().max(2000).nullable().optional()),
   /** Kişi yöneticiyse doğrudan astlarının managerId'si boşaltılsın mı (İK onayıyla) */
   clearDirectReports: z.boolean().optional(),
@@ -319,7 +317,7 @@ const personnelRoutes: FastifyPluginAsync = async (fastify) => {
       if (err instanceof z.ZodError) {
         return reply.status(400).send({
           code: "VALIDATION_ERROR",
-          message: err.errors.map((e) => e.message).join(", "),
+          message: err.issues.map((e) => e.message).join(", "),
           traceId: request.traceId,
         });
       }
@@ -500,7 +498,7 @@ const personnelRoutes: FastifyPluginAsync = async (fastify) => {
       if (err instanceof z.ZodError) {
         return reply.status(400).send({
           code: "VALIDATION_ERROR",
-          message: err.errors.map((e) => e.message).join(", "),
+          message: err.issues.map((e) => e.message).join(", "),
           traceId: request.traceId,
         });
       }
@@ -601,7 +599,7 @@ const personnelRoutes: FastifyPluginAsync = async (fastify) => {
       if (err instanceof z.ZodError) {
         return reply.status(400).send({
           code: "VALIDATION_ERROR",
-          message: err.errors.map((e) => e.message).join(", "),
+          message: err.issues.map((e) => e.message).join(", "),
           traceId: request.traceId,
         });
       }

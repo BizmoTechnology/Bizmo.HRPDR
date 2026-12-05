@@ -17,7 +17,7 @@ import { inOsFrame } from "@/lib/os-frame";
 import { useNotificationList, useMarkNotificationRead } from "@/hooks/use-api";
 import { findNavItem } from "./nav";
 
-const SUB_PAGE_LABELS: Record<string, string> = { new: "Yeni" };
+const SUB_PAGE_LABELS: Record<string, string> = { new: "Yeni", import: "İçe aktar" };
 
 function useBreadcrumbs() {
   const pathname = usePathname();

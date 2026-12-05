@@ -458,3 +458,66 @@ export function describeDelivery(d: DeliveryReport | null | undefined): string {
   if (d.mailFailed > 0) return `${inApp} ${d.mailSent} e-posta gönderildi, ${d.mailFailed} e-posta gönderilemedi.`;
   return `${inApp} ${d.mailSent} e-posta gönderildi.`;
 }
+
+/* ─── Org şeması içe aktarma (sunucu: review-cycles/org-import.service.ts) ─── */
+
+export type OrgImportField =
+  | "employeeId"
+  | "firstName"
+  | "lastName"
+  | "email"
+  | "phone"
+  | "position"
+  | "department"
+  | "team"
+  | "managerEmployeeId"
+  | "hireDate";
+
+export type OrgImportRow = { row: number } & Partial<Record<OrgImportField, string>>;
+
+export interface OrgImportIssue {
+  level: "error" | "warning";
+  field?: OrgImportField;
+  message: string;
+}
+
+export interface OrgImportPlan {
+  rows: {
+    row: number;
+    employeeId: string | null;
+    name: string;
+    action: "create" | "update" | "unchanged" | "skip";
+    changes: string[];
+    issues: OrgImportIssue[];
+  }[];
+  newDepartments: string[];
+  newTeams: { department: string; team: string }[];
+  summary: { total: number; create: number; update: number; unchanged: number; error: number; warning: number };
+}
+
+export interface OrgImportBody {
+  fileName: string;
+  createMissing: boolean;
+  rows: OrgImportRow[];
+}
+
+/** Deneme çalıştırması: sunucu doğrular, hiçbir şey yazmaz */
+export function usePreviewOrgImport() {
+  return useMutation({
+    mutationFn: (body: OrgImportBody) =>
+      api.post<{ data: OrgImportPlan }>("/api/org-chart/import/preview", body).then((r) => r.data.data),
+  });
+}
+
+export function useApplyOrgImport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: OrgImportBody) =>
+      api.post<{ data: OrgImportPlan }>("/api/org-chart/import", body, { timeout: 180_000 }).then((r) => r.data.data),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: reviewKeys.orgChart });
+      void qc.invalidateQueries({ queryKey: ["personnel"] });
+      void qc.invalidateQueries({ queryKey: ["departments"] });
+    },
+  });
+}

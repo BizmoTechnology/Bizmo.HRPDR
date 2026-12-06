@@ -3,7 +3,7 @@
 #   infra/prod/restore-drill.sh [arşiv]        (varsayılan: en yeni ~/bizmo-atlas-data/backups/atlas-*.tar.gz.enc)
 #   0 5 3 * * /home/cloudadmin/bizmo-projects/Bizmo.HRPDR/infra/prod/restore-drill.sh >>/home/cloudadmin/bizmo-atlas-data/backups/logs/drill.log 2>&1
 #
-# Ağsız geçici PostgreSQL 16'da (canlıyla aynı imaj): arşivi çözer, SHA256SUMS'u doğrular, dump'ı yükler, son göçü ve
+# Ağsız geçici PostgreSQL 17'de (canlıyla aynı imaj): arşivi çözer, SHA256SUMS'u doğrular, dump'ı yükler, son göçü ve
 # bütün tabloların satır sayısını MANIFEST ile karşılaştırır. Sonuç status/atlas_restore_drill.prom'a yazılır.
 set -euo pipefail
 umask 077
@@ -14,7 +14,7 @@ BK="$DATA/backups"
 ARCHIVE="${1:-$(ls -1 "$BK"/atlas-*.tar.gz.enc 2>/dev/null | sort | tail -1)}"
 [ -f "$ARCHIVE" ] || { echo "Arşiv yok: $ARCHIVE" >&2; exit 1; }
 # compose.yml'deki postgres imajıyla aynı (pg_restore sürümü dump'ı okuyabilmeli)
-PG_IMAGE="${ATLAS_DRILL_PG_IMAGE:-postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139}"
+PG_IMAGE="${ATLAS_DRILL_PG_IMAGE:-postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24}"
 PROM="$DATA/status/atlas_restore_drill.prom"
 ID="atlas-drill-$$"
 TMP="$(mktemp -d)"

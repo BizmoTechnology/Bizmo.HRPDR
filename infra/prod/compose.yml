@@ -20,7 +20,7 @@ x-base: &base
 services:
   postgres:
     <<: *base
-    image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+    image: postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
     container_name: bizmo_atlas_postgres
     environment:
       POSTGRES_DB: bizmo_atlas
@@ -173,8 +173,9 @@ services:
         aliases: [bizmo-atlas-portal]
 
 volumes:
+  # PostgreSQL 17 verisi. Eski 16 birimi bizmo_atlas_postgres_data geri dönüş için silinmeden bırakıldı (README "PostgreSQL 17'ye geçiş").
   postgres_data:
-    name: bizmo_atlas_postgres_data
+    name: bizmo_atlas_pg17_data
 
 networks:
   internal:

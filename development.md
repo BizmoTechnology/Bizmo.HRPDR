@@ -37,7 +37,7 @@ AI destekli soru setleri ve derin analiz ile ölçen, raporlayan ve yönlendiren
 - **Runtime:** Node.js 20 LTS
 - **Framework:** Fastify (veya Express.js — Fastify tercih edilir; performans ve şema doğrulama)
 - **ORM:** Prisma
-- **Veritabanı:** PostgreSQL 16
+- **Veritabanı:** PostgreSQL 17
 - **Auth:** JWT (access + refresh token) + bcrypt
 - **Queue / Background Jobs:** BullMQ + Redis
 - **Dosya Yükleme:** Multer + local storage (S3-ready interface)
@@ -1375,7 +1375,7 @@ version: '3.9'
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     container_name: ph_postgres
     restart: always
     environment:

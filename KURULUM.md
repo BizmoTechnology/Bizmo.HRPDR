@@ -2,7 +2,7 @@
 
 ## Gereksinimler
 - Node.js 20 LTS
-- Docker Desktop (veya kendi PostgreSQL 16 sunucunuz)
+- Docker Desktop (veya kendi PostgreSQL 17 sunucunuz)
 - npm 10+
 
 ## Hızlı Başlangıç (tek komut)
@@ -72,6 +72,18 @@ npm run docker:dev
 $env:PGPASSWORD = 'Bizmo.2025*'
 psql -h localhost -p 4455 -U postgres -d postgres -c 'CREATE DATABASE "Bizmo.Atlas";'
 ```
+
+**PostgreSQL 16'dan 17'ye geçiş (Aralık 2026).** Docker veritabanı artık `postgres:17-alpine` ve yeni bir birim
+(`postgres17_data`) kullanır; PG16 veri dizini PG17'de açılmaz. Eski kurulumda `npm run docker:dev` (ya da
+`npm run setup`) konteyneri 17 ile yeniden oluşturur, boş veritabanına migrasyonlar ve örnek veriler yüklenir.
+Eski veriler `<proje>_postgres_data` biriminde kalır. Yerel verinizi taşımak isterseniz konteyner **hâlâ 16'dayken**:
+
+```bash
+docker exec ph_postgres_dev pg_dump -U postgres -d Bizmo.Atlas -Fc > atlas-dev.dump   # 1) 16'dan al
+npm run docker:dev                                                                     # 2) 17'ye geç (boş)
+docker exec -i ph_postgres_dev pg_restore -U postgres -d Bizmo.Atlas --clean --if-exists < atlas-dev.dump
+```
+Taşıdıktan sonra eski birimi silebilirsiniz: `docker volume ls | grep postgres_data` → `docker volume rm <ad>`.
 
 ## 4. Prisma şemasını veritabanına uygula
 
@@ -148,6 +160,7 @@ docker build -t bizmo/atlas \
 | Giriş ekranı açılıyor ama "Sunucuya ulaşılamıyor" / giriş olmuyor | API (3001) çalışmıyor veya çöktü. Terminalde `[api]` satırlarındaki hatayı kontrol edin; http://localhost:3001/health `ok` dönmeli. |
 | `[api]` loglarında `Can't reach database server` (P1001) | PostgreSQL kapalı. Docker Desktop'ı açıp `npm run setup` çalıştırın. |
 | `Authentication failed` (P1000) | `DATABASE_URL` şifresi yanlış (`*` → `%2A`). Docker volume eski şifreyle oluşturulduysa `docker compose down -v` (veriler silinir) ve `npm run setup`. |
+| `docker compose logs postgres`: `database files are incompatible with server` | Birim PG16 verisi içeriyor (eski `docker-compose.yml`). Güncel `docker-compose.yml` ile `npm run docker:dev` çalıştırın; veriyi taşımak için §3'teki PostgreSQL 17 geçişi. |
 | `EADDRINUSE` / port kullanımda uyarısı | 3000, 3001 veya 3002'yi başka bir program kullanıyor; kapatıp tekrar başlatın. |
 | Başka bir bilgisayardan / telefondan erişim | `localhost` yalnızca o makineyi gösterir. Makinenin IP adresini kullanın ve `apps/web/.env.local` + `apps/portal/.env.local` içinde `NEXT_PUBLIC_API_URL=http://<IP>:3001`, `server/.env` içinde `CORS_ORIGINS`'e `http://<IP>:3000,http://<IP>:3002` ekleyin. |
 

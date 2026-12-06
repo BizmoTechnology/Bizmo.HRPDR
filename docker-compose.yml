@@ -2,7 +2,8 @@ version: "3.9"
 
 services:
   postgres:
-    image: postgres:16-alpine
+    # Sunucudaki Bizmo PostgreSQL'leriyle aynı ana sürüm (üretim: infra/prod/compose.yml)
+    image: postgres:17-alpine
     container_name: ph_postgres_dev
     restart: unless-stopped
     environment:
@@ -15,7 +16,8 @@ services:
     ports:
       - "127.0.0.1:4455:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # PG16 verisi PG17'de açılmaz: 17 için ayrı birim (eski postgres_data birimi silinmez; KURULUM.md §3)
+      - postgres17_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
       interval: 10s
@@ -33,5 +35,5 @@ services:
       - redis_data:/data
 
 volumes:
-  postgres_data:
+  postgres17_data:
   redis_data:
